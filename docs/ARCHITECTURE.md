@@ -233,7 +233,7 @@ POST   /webhook/agentmail     - Receive emails (external)
 ## External Integrations
 
 ### 1. AgentMail Integration
-**Documentation**: [AGENTMAIL_SETUP.md](./AGENTMAIL_SETUP.md)
+**Documentation**: [AGENTMAIL_SETUP.md](./guides/AGENTMAIL_SETUP.md)
 - Webhook endpoint: `/webhook/agentmail`
 - Signature verification for security
 - Multipart form data handling
@@ -399,5 +399,5 @@ JWT_SECRET                - Token signing
 ## Related Documentation
 - [User Manual](./USER-MANUAL.md) - End-user documentation
 - [README](../README.md) - Quick start guide
-- [ACTIVATION_CHECKLIST](./ACTIVATION_CHECKLIST.md) - Setup steps
-- [AGENTMAIL_SETUP](./AGENTMAIL_SETUP.md) - Email configuration
+- [Activation Checklist](./guides/ACTIVATION_CHECKLIST.md) - Setup steps
+- [AgentMail Setup](./guides/AGENTMAIL_SETUP.md) - Email configuration

@@ -79,11 +79,11 @@ GOOGLE_SERVICE_ACCOUNT_PATH=./google-service-account.json
 ### Core Documentation
 - **[User Manual](./docs/USER-MANUAL.md)** - Complete guide for end users
 - **[Architecture](./docs/ARCHITECTURE.md)** - Technical architecture & design
-- **[Activation Checklist](./docs/ACTIVATION_CHECKLIST.md)** - Step-by-step setup
 
-### Integration Guides
-- **[AgentMail Setup](./docs/AGENTMAIL_SETUP.md)** - Email forwarding configuration
-- **[API Documentation](./docs/API.md)** - REST API reference (coming soon)
+### Setup & Integration Guides
+- **[Activation Checklist](./docs/guides/ACTIVATION_CHECKLIST.md)** - Step-by-step setup
+- **[AgentMail Setup](./docs/guides/AGENTMAIL_SETUP.md)** - Email forwarding configuration
+- **[API Documentation](./docs/guides/API.md)** - REST API reference (coming soon)
 
 ## 🏗️ Project Structure
 

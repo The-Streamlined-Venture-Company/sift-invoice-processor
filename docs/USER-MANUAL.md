@@ -397,7 +397,7 @@ Generate API keys for programmatic access:
 
 #### Documentation
 - Architecture: [ARCHITECTURE.md](./ARCHITECTURE.md)
-- Setup Guide: [ACTIVATION_CHECKLIST.md](./ACTIVATION_CHECKLIST.md)
+- Setup Guide: [ACTIVATION_CHECKLIST.md](./guides/ACTIVATION_CHECKLIST.md)
 - API Docs: Coming soon
 
 ## FAQ
@@ -518,4 +518,5 @@ See: https://sift.is/privacy
 ## Related Documentation
 - [Architecture Documentation](./ARCHITECTURE.md) - Technical details
 - [README](../README.md) - Quick start guide
-- [AgentMail Setup](./AGENTMAIL_SETUP.md) - Email configuration details
+- [AgentMail Setup](./guides/AGENTMAIL_SETUP.md) - Email configuration details
+- [Activation Checklist](./guides/ACTIVATION_CHECKLIST.md) - Setup guide
