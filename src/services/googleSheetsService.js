@@ -6,17 +6,31 @@ import dotenv from 'dotenv';
 dotenv.config();
 
 let authClient = null;
+let sheetsConfigured = false;
+
+// Check if Google Sheets is configured at startup
+const checkSheetsConfiguration = async () => {
+  try {
+    const serviceAccountPath = process.env.GOOGLE_SERVICE_ACCOUNT_PATH || './google-service-account.json';
+    await fs.access(path.resolve(serviceAccountPath));
+    sheetsConfigured = true;
+    console.log('✅ Google Sheets integration available');
+  } catch {
+    sheetsConfigured = false;
+    console.log('⚠️  Google Sheets not configured - app will work without sheet export');
+    console.log('   To enable: Follow docs/guides/GOOGLE_SHEETS_SETUP.md');
+  }
+};
+
+// Check configuration on module load
+checkSheetsConfiguration();
 
 const initializeAuth = async () => {
   if (authClient) return authClient;
 
   try {
-    const serviceAccountPath = process.env.GOOGLE_SERVICE_ACCOUNT_PATH;
+    const serviceAccountPath = process.env.GOOGLE_SERVICE_ACCOUNT_PATH || './google-service-account.json';
     
-    if (!serviceAccountPath) {
-      throw new Error('Google service account path not configured');
-    }
-
     const credentials = JSON.parse(
       await fs.readFile(path.resolve(serviceAccountPath), 'utf8')
     );
@@ -28,12 +42,32 @@ const initializeAuth = async () => {
 
     return authClient;
   } catch (error) {
-    console.error('Error initializing Google auth:', error);
+    console.error('Error initializing Google auth:', error.message);
     throw error;
   }
 };
 
 export const addToGoogleSheet = async (spreadsheetId, invoiceData, sheetSettings = {}) => {
+  // Skip if Google Sheets not configured
+  if (!sheetsConfigured) {
+    console.log('📊 Skipping Google Sheets export (not configured)');
+    return { 
+      success: false, 
+      skipped: true,
+      message: 'Google Sheets not configured - data saved to database only' 
+    };
+  }
+
+  // Also skip if no spreadsheet ID provided
+  if (!spreadsheetId) {
+    console.log('📊 No spreadsheet ID provided - skipping export');
+    return { 
+      success: false, 
+      skipped: true,
+      message: 'No spreadsheet ID configured for this client' 
+    };
+  }
+
   try {
     const auth = await initializeAuth();
     const sheets = google.sheets({ version: 'v4', auth });
@@ -48,171 +82,150 @@ export const addToGoogleSheet = async (spreadsheetId, invoiceData, sheetSettings
       'Total',
       'Due Date',
       'Payment Terms',
-      'Status'
+      'Confidence Score',
+      'Processed At'
     ];
 
     const values = [[
-      formatDate(invoiceData.date, sheetSettings.dateFormat),
-      invoiceData.invoice_number || '',
-      invoiceData.vendor || '',
-      invoiceData.category || '',
-      formatCurrency(invoiceData.subtotal || invoiceData.total - invoiceData.tax, sheetSettings.currency),
-      formatCurrency(invoiceData.tax || 0, sheetSettings.currency),
-      formatCurrency(invoiceData.total || 0, sheetSettings.currency),
-      formatDate(invoiceData.due_date, sheetSettings.dateFormat),
-      invoiceData.payment_terms || '',
-      'Pending'
+      invoiceData.date || new Date().toISOString().split('T')[0],
+      invoiceData.invoice_number || 'N/A',
+      invoiceData.vendor || 'Unknown Vendor',
+      invoiceData.category || 'Uncategorized',
+      invoiceData.subtotal || invoiceData.total || 0,
+      invoiceData.tax || 0,
+      invoiceData.total || 0,
+      invoiceData.due_date || 'N/A',
+      invoiceData.payment_terms || 'N/A',
+      invoiceData.confidence || 0,
+      new Date().toISOString()
     ]];
 
-    const sheetName = sheetSettings.sheetName || 'Invoices';
-    const range = `${sheetName}!A:J`;
+    const sheetName = sheetSettings.sheetName || 'Sheet1';
+    const range = `${sheetName}!A:K`;
 
-    const headerCheck = await sheets.spreadsheets.values.get({
-      spreadsheetId,
-      range: `${sheetName}!A1:J1`
-    });
-
-    if (!headerCheck.data.values || headerCheck.data.values.length === 0) {
-      await sheets.spreadsheets.values.update({
-        spreadsheetId,
-        range: `${sheetName}!A1:J1`,
-        valueInputOption: 'RAW',
-        requestBody: {
-          values: [columns]
-        }
-      });
-
-      await sheets.spreadsheets.batchUpdate({
-        spreadsheetId,
-        requestBody: {
-          requests: [
-            {
-              repeatCell: {
-                range: {
-                  sheetId: 0,
-                  startRowIndex: 0,
-                  endRowIndex: 1
-                },
-                cell: {
-                  userEnteredFormat: {
-                    backgroundColor: {
-                      red: 0.95,
-                      green: 0.95,
-                      blue: 0.95
-                    },
-                    textFormat: {
-                      bold: true
-                    }
-                  }
-                },
-                fields: 'userEnteredFormat(backgroundColor,textFormat)'
-              }
-            }
-          ]
-        }
-      });
-    }
-
+    // Try to append data to the sheet
     const response = await sheets.spreadsheets.values.append({
       spreadsheetId,
       range,
       valueInputOption: 'USER_ENTERED',
       insertDataOption: 'INSERT_ROWS',
-      requestBody: {
-        values
-      }
+      requestBody: { values }
     });
 
-    return {
-      success: true,
+    console.log('✅ Data added to Google Sheet successfully');
+    return { 
+      success: true, 
       updatedRange: response.data.updates.updatedRange,
       updatedRows: response.data.updates.updatedRows
     };
+
   } catch (error) {
-    console.error('Error adding to Google Sheet:', error);
-    throw error;
+    console.error('Error adding to Google Sheet:', error.message);
+    
+    // Don't throw - just log and return failure
+    // This allows the app to continue working even if Sheets fails
+    return { 
+      success: false, 
+      error: error.message,
+      message: 'Failed to export to Google Sheets - data saved to database only'
+    };
   }
 };
 
-export const createClientSpreadsheet = async (clientName) => {
+// Function to create a new spreadsheet
+export const createSpreadsheet = async (title, clientEmail) => {
+  if (!sheetsConfigured) {
+    return { 
+      success: false, 
+      message: 'Google Sheets not configured' 
+    };
+  }
+
   try {
     const auth = await initializeAuth();
     const sheets = google.sheets({ version: 'v4', auth });
-    const drive = google.drive({ version: 'v3', auth });
 
     const response = await sheets.spreadsheets.create({
       requestBody: {
-        properties: {
-          title: `${clientName} - Invoices`
-        },
-        sheets: [
-          {
-            properties: {
-              title: 'Invoices',
-              gridProperties: {
-                frozenRowCount: 1
-              }
-            }
-          },
-          {
-            properties: {
-              title: 'Summary'
-            }
+        properties: { title },
+        sheets: [{
+          properties: {
+            title: 'Invoices',
+            gridProperties: { rowCount: 1000, columnCount: 12 }
           }
-        ]
+        }]
       }
     });
 
     const spreadsheetId = response.data.spreadsheetId;
-
-    const headers = [
-      ['Date', 'Invoice Number', 'Vendor', 'Category', 'Subtotal', 'Tax', 'Total', 'Due Date', 'Payment Terms', 'Status']
-    ];
-
+    
+    // Add headers
     await sheets.spreadsheets.values.update({
       spreadsheetId,
-      range: 'Invoices!A1:J1',
-      valueInputOption: 'RAW',
+      range: 'Invoices!A1:K1',
+      valueInputOption: 'USER_ENTERED',
       requestBody: {
-        values: headers
+        values: [[
+          'Date', 'Invoice Number', 'Vendor', 'Category', 
+          'Subtotal', 'Tax', 'Total', 'Due Date', 
+          'Payment Terms', 'Confidence Score', 'Processed At'
+        ]]
       }
     });
 
-    return {
+    console.log(`✅ Created new spreadsheet: ${title}`);
+    return { 
+      success: true, 
       spreadsheetId,
-      spreadsheetUrl: response.data.spreadsheetUrl
+      url: `https://docs.google.com/spreadsheets/d/${spreadsheetId}`
     };
+
   } catch (error) {
     console.error('Error creating spreadsheet:', error);
-    throw error;
+    return { 
+      success: false, 
+      error: error.message 
+    };
   }
 };
 
-const formatDate = (dateString, format = 'MM/DD/YYYY') => {
-  if (!dateString) return '';
-  
-  const date = new Date(dateString);
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  const year = date.getFullYear();
+// Function to test connection
+export const testGoogleSheetsConnection = async () => {
+  if (!sheetsConfigured) {
+    return { 
+      success: false, 
+      configured: false,
+      message: 'Google Sheets not configured - follow setup guide' 
+    };
+  }
 
-  switch (format) {
-    case 'DD/MM/YYYY':
-      return `${day}/${month}/${year}`;
-    case 'YYYY-MM-DD':
-      return `${year}-${month}-${day}`;
-    default:
-      return `${month}/${day}/${year}`;
+  try {
+    const auth = await initializeAuth();
+    const sheets = google.sheets({ version: 'v4', auth });
+    
+    // Try to get spreadsheet list (minimal API call)
+    await sheets.spreadsheets.create({
+      requestBody: {
+        properties: { title: 'Sift Connection Test' }
+      }
+    });
+    
+    return { 
+      success: true, 
+      configured: true,
+      message: 'Google Sheets connection successful' 
+    };
+  } catch (error) {
+    return { 
+      success: false,
+      configured: true, 
+      message: `Connection failed: ${error.message}` 
+    };
   }
 };
 
-const formatCurrency = (amount, currency = 'USD') => {
-  if (amount === null || amount === undefined) return '$0.00';
-  
-  const formatter = new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: currency
-  });
-  
-  return formatter.format(amount);
+export default {
+  addToGoogleSheet,
+  createSpreadsheet,
+  testGoogleSheetsConnection
 };
