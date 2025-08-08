@@ -517,5 +517,5 @@ See: https://sift.is/privacy
 
 ## Related Documentation
 - [Architecture Documentation](./ARCHITECTURE.md) - Technical details
-- [README](./README.md) - Quick start guide
+- [README](../README.md) - Quick start guide
 - [AgentMail Setup](./AGENTMAIL_SETUP.md) - Email configuration details

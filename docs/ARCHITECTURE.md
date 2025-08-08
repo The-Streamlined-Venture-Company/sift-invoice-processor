@@ -398,6 +398,6 @@ JWT_SECRET                - Token signing
 
 ## Related Documentation
 - [User Manual](./USER-MANUAL.md) - End-user documentation
-- [README](./README.md) - Quick start guide
+- [README](../README.md) - Quick start guide
 - [ACTIVATION_CHECKLIST](./ACTIVATION_CHECKLIST.md) - Setup steps
 - [AGENTMAIL_SETUP](./AGENTMAIL_SETUP.md) - Email configuration
