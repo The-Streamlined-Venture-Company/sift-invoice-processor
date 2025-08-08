@@ -55,3 +55,4 @@ agentmail-config.json
 
 # Local scripts output
 scripts/*.log
+node_modules

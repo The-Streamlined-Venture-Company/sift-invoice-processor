@@ -1,5 +1,5 @@
 import { supabase } from '../utils/supabaseServer.js';
-import { extractInvoiceData } from './anthropicService.js';
+import { extractInvoiceData } from './openaiService.js';
 import { addToGoogleSheet } from './googleSheetsService.js';
 // PDF parsing will be added when pdf-parse is properly configured
 // import pdfParse from 'pdf-parse';
@@ -45,8 +45,8 @@ const processEmailAsync = async (emailId, emailData, client) => {
 
     for (const attachment of emailData.attachments) {
       if (attachment.mimetype === 'application/pdf') {
-        // PDF parsing temporarily disabled - will extract from base64 directly
-        documentText += '[PDF Document - processing pending]\n';
+        // For now, mark PDF for processing
+        documentText += '[PDF Document attached - content extraction pending]\n';
       } else if (attachment.mimetype.startsWith('image/')) {
         documentImages.push({
           type: attachment.mimetype,

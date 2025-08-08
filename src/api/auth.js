@@ -59,7 +59,7 @@ router.post('/register', async (req, res) => {
         name,
         agentmail_inbox: agentmailInbox,
         ai_settings: {
-          model: 'claude-3-sonnet',
+          model: 'gpt-4-turbo-preview',
           temperature: 0.3,
           extractionMode: 'automatic'
         },
