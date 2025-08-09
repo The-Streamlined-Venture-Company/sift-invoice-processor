@@ -64,42 +64,64 @@ async function registerWebhook(webhookUrl) {
   console.log(`Inbox: sift@agentmail.to`);
   console.log(`Webhook URL: ${webhookUrl}`);
   
-  // Try different possible AgentMail API endpoints
-  const apiEndpoints = [
-    'https://api.agentmail.to/v1/webhooks',
-    'https://agentmail.to/api/webhooks',
-    'https://api.agentmail.to/webhooks'
-  ];
+  // Using the correct AgentMail API endpoint from docs
+  const apiUrl = 'https://api.agentmail.to/webhooks/create';
   
-  for (const apiUrl of apiEndpoints) {
-    console.log(`\nTrying endpoint: ${apiUrl}`);
+  console.log(`\nCalling API endpoint: ${apiUrl}`);
+  
+  try {
+    const response = await fetch(apiUrl, {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${AGENTMAIL_API_KEY}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        inbox_id: 'sift',  // The inbox ID
+        url: webhookUrl,
+        events: ['message.received'],  // Correct event name
+        secret: WEBHOOK_SECRET
+      })
+    });
     
-    try {
-      const response = await fetch(apiUrl, {
+    const responseText = await response.text();
+    
+    if (response.ok) {
+      const data = JSON.parse(responseText);
+      console.log('\n✅ Webhook registered successfully!');
+      console.log(JSON.stringify(data, null, 2));
+      return true;
+    } else {
+      console.log(`❌ Failed (${response.status}): ${response.statusText}`);
+      console.log('Response:', responseText);
+      
+      // Try alternate request format
+      console.log('\nTrying alternate format...');
+      const response2 = await fetch(apiUrl, {
         method: 'POST',
         headers: {
-          'Authorization': `Bearer ${AGENTMAIL_API_KEY}`,
+          'X-API-Key': AGENTMAIL_API_KEY,
           'Content-Type': 'application/json'
         },
         body: JSON.stringify({
           inbox: 'sift',
-          url: webhookUrl,
-          events: ['email.received'],
-          secret: WEBHOOK_SECRET
+          webhook_url: webhookUrl,
+          events: ['email.received', 'message.received']
         })
       });
       
-      if (response.ok) {
-        const data = await response.json();
-        console.log('\n✅ Webhook registered successfully!');
-        console.log(JSON.stringify(data, null, 2));
+      const response2Text = await response2.text();
+      if (response2.ok) {
+        console.log('\n✅ Webhook registered with alternate format!');
+        console.log(response2Text);
         return true;
       } else {
-        console.log(`❌ Failed (${response.status}): ${response.statusText}`);
+        console.log(`❌ Alternate also failed (${response2.status})`);
+        console.log('Response:', response2Text);
       }
-    } catch (error) {
-      console.log(`❌ Error: ${error.message}`);
     }
+  } catch (error) {
+    console.log(`❌ Error: ${error.message}`);
   }
   
   return false;

@@ -89,7 +89,13 @@ class ApiClient {
   }
 
   async getProcessedEmails(page = 1, limit = 10) {
-    return this.request(`/api/clients/emails?page=${page}&limit=${limit}`);
+    // Try the direct emails endpoint first
+    try {
+      return await this.request(`/api/emails?page=${page}&limit=${limit}`);
+    } catch (error) {
+      // Fallback to clients endpoint
+      return this.request(`/api/clients/emails?page=${page}&limit=${limit}`);
+    }
   }
 
   async reprocessEmail(emailId) {

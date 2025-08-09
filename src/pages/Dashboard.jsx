@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api } from '../utils/api'
+import { formatCurrency, calculateCurrencyTotals } from '../utils/currency'
 import { 
   TrendingUp,
   Clock,
@@ -11,23 +12,78 @@ import {
   RefreshCw,
   Mail,
   FileText,
-  DollarSign
+  DollarSign,
+  Loader2
 } from 'lucide-react'
 import { format } from 'date-fns'
 
 function Dashboard() {
   const [emails, setEmails] = useState([])
   const [stats, setStats] = useState({
-    total: 12,
-    processing: 2,
-    completed: 9,
-    failed: 1,
-    totalAmount: 45230.50,
-    averageConfidence: 94
+    total: 0,
+    processing: 0,
+    completed: 0,
+    failed: 0,
+    totalAmount: 0,
+    averageConfidence: 0
   })
-  const [loading, setLoading] = useState(false)
+  const [loading, setLoading] = useState(true)
+  const [refreshing, setRefreshing] = useState(false)
   const [client, setClient] = useState(null)
   const navigate = useNavigate()
+
+  // Fetch emails from API
+  const fetchEmails = async () => {
+    try {
+      setRefreshing(true)
+      const response = await api.getProcessedEmails(1, 50)
+      
+      if (response.emails && response.emails.length > 0) {
+        setEmails(response.emails)
+        
+        // Calculate stats from real data
+        const currencyTotals = calculateCurrencyTotals(response.emails)
+        const stats = response.emails.reduce((acc, email) => {
+          acc.total++
+          if (email.processing_status === 'completed') acc.completed++
+          if (email.processing_status === 'processing') acc.processing++
+          if (email.processing_status === 'failed') acc.failed++
+          if (email.extracted_data?.total) {
+            acc.totalAmount += parseFloat(email.extracted_data.total)
+          }
+          if (email.confidence_score) {
+            acc.totalConfidence += email.confidence_score
+          }
+          return acc
+        }, { total: 0, completed: 0, processing: 0, failed: 0, totalAmount: 0, totalConfidence: 0 })
+        
+        stats.averageConfidence = stats.total > 0 
+          ? Math.round(stats.totalConfidence / stats.total)
+          : 0
+        stats.currencyTotals = currencyTotals
+          
+        setStats(stats)
+      } else {
+        // No emails yet - show empty state
+        setEmails([])
+        setStats({
+          total: 0,
+          processing: 0,
+          completed: 0,
+          failed: 0,
+          totalAmount: 0,
+          averageConfidence: 0
+        })
+      }
+    } catch (error) {
+      console.error('Error fetching emails:', error)
+      // If API fails, just show empty state
+      setEmails([])
+    } finally {
+      setLoading(false)
+      setRefreshing(false)
+    }
+  }
 
   useEffect(() => {
     // Check if user is logged in
@@ -37,53 +93,22 @@ function Dashboard() {
       return
     }
     
-    // Set mock data for testing
     setClient(JSON.parse(user))
     
-    // Set mock emails for testing
-    setEmails([
-      {
-        id: 1,
-        email_subject: 'Invoice #2024-001 from Acme Corp',
-        email_from: 'billing@acmecorp.com',
-        processing_status: 'completed',
-        confidence_score: 98,
-        created_at: new Date().toISOString(),
-        extracted_data: {
-          invoice_number: '2024-001',
-          amount: 12500.00,
-          vendor: 'Acme Corp'
-        }
-      },
-      {
-        id: 2,
-        email_subject: 'Payment Receipt - Order #78945',
-        email_from: 'accounts@techsupply.com',
-        processing_status: 'completed',
-        confidence_score: 95,
-        created_at: new Date(Date.now() - 3600000).toISOString(),
-        extracted_data: {
-          invoice_number: '78945',
-          amount: 8750.00,
-          vendor: 'Tech Supply Co'
-        }
-      },
-      {
-        id: 3,
-        email_subject: 'Monthly Service Invoice',
-        email_from: 'invoice@cloudservices.io',
-        processing_status: 'processing',
-        confidence_score: null,
-        created_at: new Date(Date.now() - 7200000).toISOString(),
-        extracted_data: null
-      }
-    ])
+    // Fetch real emails
+    fetchEmails()
+    
+    // Set up auto-refresh every 10 seconds
+    const interval = setInterval(fetchEmails, 10000)
+    
+    return () => clearInterval(interval)
   }, [navigate])
 
   const handleLogout = async () => {
     try {
       await api.logout()
       localStorage.removeItem('user')
+      localStorage.removeItem('authToken')
       navigate('/login')
     } catch (error) {
       console.error('Logout error:', error)
@@ -91,8 +116,13 @@ function Dashboard() {
   }
 
   const handleReprocess = async (emailId) => {
-    console.log('Reprocessing email:', emailId)
-    // Mock reprocess action
+    try {
+      await api.reprocessEmail(emailId)
+      // Refresh the list
+      fetchEmails()
+    } catch (error) {
+      console.error('Reprocess error:', error)
+    }
   }
 
   const getStatusIcon = (status) => {
@@ -100,7 +130,7 @@ function Dashboard() {
       case 'completed':
         return <CheckCircle className="w-5 h-5 text-green-500" />
       case 'processing':
-        return <Clock className="w-5 h-5 text-blue-500" />
+        return <Clock className="w-5 h-5 text-blue-500 animate-pulse" />
       case 'failed':
         return <AlertCircle className="w-5 h-5 text-red-500" />
       default:
@@ -119,8 +149,15 @@ function Dashboard() {
               <h1 className="text-xl font-semibold text-gray-900">Sift Dashboard</h1>
             </div>
             <div className="flex items-center space-x-4">
+              <button
+                onClick={fetchEmails}
+                className="p-2 text-gray-500 hover:text-gray-700"
+                title="Refresh"
+              >
+                <RefreshCw className={`w-5 h-5 ${refreshing ? 'animate-spin' : ''}`} />
+              </button>
               <span className="text-sm text-gray-600">
-                {client?.email || 'test@example.com'}
+                {client?.email || 'Loading...'}
               </span>
               <button
                 onClick={handleLogout}
@@ -155,9 +192,17 @@ function Dashboard() {
           <div className="bg-white rounded-lg p-6 border border-gray-200">
             <div className="flex items-center justify-between mb-4">
               <DollarSign className="w-10 h-10 text-green-500" />
-              <span className="text-2xl font-bold text-gray-900">
-                ${stats.totalAmount.toLocaleString()}
-              </span>
+              <div className="text-right">
+                {stats.currencyTotals && Object.keys(stats.currencyTotals).length > 0 ? (
+                  Object.entries(stats.currencyTotals).map(([currency, total]) => (
+                    <div key={currency} className="text-2xl font-bold text-gray-900">
+                      {formatCurrency(total, currency)}
+                    </div>
+                  ))
+                ) : (
+                  <span className="text-2xl font-bold text-gray-900">-</span>
+                )}
+              </div>
             </div>
             <p className="text-sm text-gray-600">Total Amount</p>
           </div>
@@ -176,73 +221,88 @@ function Dashboard() {
           <div className="p-6 border-b border-gray-200">
             <h2 className="text-lg font-semibold text-gray-900">Recent Emails</h2>
           </div>
-          <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-gray-200">
-              <thead>
-                <tr>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Status
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Subject
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    From
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Amount
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Confidence
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Time
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Actions
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="bg-white divide-y divide-gray-200">
-                {emails.map((email) => (
-                  <tr key={email.id} className="hover:bg-gray-50">
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      {getStatusIcon(email.processing_status)}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                      {email.email_subject}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                      {email.email_from}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                      {email.extracted_data?.amount 
-                        ? `$${email.extracted_data.amount.toLocaleString()}`
-                        : '-'
-                      }
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                      {email.confidence_score ? `${email.confidence_score}%` : '-'}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                      {format(new Date(email.created_at), 'MMM d, h:mm a')}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm">
-                      {email.processing_status === 'failed' && (
-                        <button
-                          onClick={() => handleReprocess(email.id)}
-                          className="text-blue-600 hover:text-blue-800 flex items-center space-x-1"
-                        >
-                          <RefreshCw className="w-4 h-4" />
-                          <span>Retry</span>
-                        </button>
-                      )}
-                    </td>
+          
+          {loading ? (
+            <div className="flex items-center justify-center py-12">
+              <Loader2 className="w-8 h-8 text-gray-400 animate-spin" />
+            </div>
+          ) : emails.length === 0 ? (
+            <div className="text-center py-12">
+              <Mail className="w-12 h-12 text-gray-300 mx-auto mb-4" />
+              <p className="text-gray-500">No emails processed yet</p>
+              <p className="text-sm text-gray-400 mt-2">
+                Forward an invoice to <span className="font-mono">sift@agentmail.to</span>
+              </p>
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="min-w-full divide-y divide-gray-200">
+                <thead>
+                  <tr>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      Status
+                    </th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      Subject
+                    </th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      From
+                    </th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      Amount
+                    </th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      Confidence
+                    </th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      Time
+                    </th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      Actions
+                    </th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className="bg-white divide-y divide-gray-200">
+                  {emails.map((email) => (
+                    <tr key={email.id} className="hover:bg-gray-50">
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        {getStatusIcon(email.processing_status)}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                        {email.email_subject || 'No subject'}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                        {email.email_from || 'Unknown'}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                        {email.extracted_data?.total 
+                          ? formatCurrency(email.extracted_data.total, email.extracted_data.currency)
+                          : '-'
+                        }
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                        {email.confidence_score ? `${email.confidence_score}%` : '-'}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                        {format(new Date(email.created_at), 'MMM d, h:mm a')}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm">
+                        {email.processing_status === 'failed' && (
+                          <button
+                            onClick={() => handleReprocess(email.id)}
+                            className="text-blue-600 hover:text-blue-800 flex items-center space-x-1"
+                          >
+                            <RefreshCw className="w-4 h-4" />
+                            <span>Retry</span>
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
 
         {/* AgentMail Info */}
@@ -256,6 +316,7 @@ function Dashboard() {
               </p>
               <p className="mt-2 text-xs text-blue-600">
                 Emails sent to this address will be automatically processed and added to your dashboard.
+                {refreshing && ' Checking for new emails...'}
               </p>
             </div>
           </div>

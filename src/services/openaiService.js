@@ -30,17 +30,21 @@ Extract structured data from this invoice. Return ONLY valid JSON with no additi
   "currency": "USD"
 }
 
-Extract all available fields. If a field is not found, use null.
+CRITICAL: 
+- For currency, use standard codes: USD for $, GBP for £, EUR for €, JPY for ¥, etc.
+- If no currency is specified, infer from context (company location, currency symbols used)
+- All amounts should be numeric values without currency symbols
+- Extract all available fields. If a field is not found, use null.
 `;
 
-export const extractInvoiceData = async (documentText, documentImages = [], aiConfig = {}) => {
+export const extractInvoiceData = async (documentText, documentImages = [], aiConfig = null) => {
   try {
     const {
-      model = 'gpt-4-turbo-preview',
+      model = documentImages.length > 0 ? 'gpt-4o' : 'gpt-4-turbo-preview',
       temperature = 0.3,
       extractionMode = 'automatic',
       customPrompt = null
-    } = aiConfig;
+    } = aiConfig || {};
 
     let prompt = customPrompt || INVOICE_EXTRACTION_PROMPT;
     
@@ -56,14 +60,22 @@ export const extractInvoiceData = async (documentText, documentImages = [], aiCo
       }
     ];
 
-    // If there are images and we're using GPT-4 Vision
-    if (documentImages.length > 0 && model.includes('vision')) {
+    // Determine actual model to use
+    let actualModel = model;
+    
+    // If there are images or PDFs, use vision API format
+    if (documentImages.length > 0) {
+      // Force vision model if images/PDFs are present
+      actualModel = model.includes('vision') || model === 'gpt-4o' || model === 'gpt-4o-mini'
+        ? model 
+        : 'gpt-4o';
+      
       messages[1] = {
         role: 'user',
         content: [
-          { type: 'text', text: prompt },
+          { type: 'text', text: `${prompt}\n\nInvoice text (if any):\n${documentText || 'No text content'}` },
           ...documentImages.map(img => ({
-            type: 'image_url',
+            type: img.type === 'application/pdf' ? 'image_url' : 'image_url',
             image_url: {
               url: `data:${img.type};base64,${img.data}`,
               detail: 'high'
@@ -71,12 +83,17 @@ export const extractInvoiceData = async (documentText, documentImages = [], aiCo
           }))
         ]
       };
+      
+      // Log model switch
+      if (actualModel !== model) {
+        console.log(`Switching from ${model} to ${actualModel} for image/PDF processing`);
+      }
     }
 
-    console.log('Processing invoice with OpenAI:', model);
+    console.log('Processing invoice with OpenAI:', actualModel);
 
     const response = await openai.chat.completions.create({
-      model: model,
+      model: actualModel,
       messages: messages,
       temperature: temperature,
       max_tokens: 2000,
@@ -91,7 +108,7 @@ export const extractInvoiceData = async (documentText, documentImages = [], aiCo
     return {
       data: extractedData,
       confidence,
-      model_used: model,
+      model_used: actualModel,
       tokens_used: response.usage?.total_tokens || 0
     };
 

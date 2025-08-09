@@ -8,6 +8,7 @@ import { dirname, join } from 'path';
 import webhookRoutes from './src/api/webhook.js';
 import clientRoutes from './src/api/clients.js';
 import authRoutes from './src/api/auth.js';
+import emailRoutes from './src/api/emails.js';
 
 dotenv.config();
 
@@ -42,10 +43,10 @@ app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 
 // API Routes
-app.use('/api', limiter);
 app.use('/webhook', webhookRoutes);
-app.use('/api/auth', authRoutes);
-app.use('/api/clients', clientRoutes);
+app.use('/api/auth', limiter, authRoutes);
+app.use('/api/clients', limiter, clientRoutes);
+app.use('/api/emails', emailRoutes); // No rate limit for emails endpoint during development
 
 // Health check
 app.get('/api/health', (req, res) => {

@@ -1,0 +1,23 @@
+{
+  "mcpServers": {
+    "supabase": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@supabase/mcp-server-supabase@latest",
+        "--project-ref=aezscqqitpruxopmzepb"
+      ],
+      "env": {
+        "SUPABASE_ACCESS_TOKEN": "sbp_0446ee4bb8eb8a6eab1891be3e9a84f525c37ebf"
+      }
+    },
+    "daymark": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "daymark-mcp@latest",
+        "--token=dmk_db09b7a3_md78aa8g_hrdepyz0mai"
+      ]
+    }
+  }
+}
