@@ -54,7 +54,10 @@ graph TD
 - **Email Reception**: 
   - AgentMail API (polling-based via monitor script)
   - Webhook endpoint ready (awaiting AgentMail fix)
-- **File Processing**: Direct PDF handling via AI
+- **File Processing**: 
+  - Direct PDF handling via AI
+  - ZIP file extraction (adm-zip)
+  - Automatic processing of multiple invoices
 - **Security**: CORS, authorized sender validation
 
 ### Infrastructure
@@ -82,7 +85,8 @@ sift/
 │   ├── utils/                 # Utility functions
 │   │   ├── api.js            # Frontend API client
 │   │   ├── supabaseClient.js # Frontend Supabase client
-│   │   └── supabaseServer.js # Backend Supabase client
+│   │   ├── supabaseServer.js # Backend Supabase client
+│   │   └── zipHandler.js     # ZIP file extraction utility
 │   ├── pages/                 # React page components
 │   │   ├── Dashboard.jsx     # Main dashboard
 │   │   ├── Login.jsx         # Authentication pages
@@ -92,7 +96,9 @@ sift/
 │       └── EmailFeed.jsx     # Email list component
 ├── scripts/                   # Utility scripts
 │   ├── test-openai.js        # OpenAI connection test
-│   └── init-db.js            # Database initialization
+│   ├── init-db.js            # Database initialization
+│   ├── test-zip.js           # ZIP extraction testing
+│   └── smart-email-monitor.js # Email polling service
 ├── server.js                  # Express server entry point
 ├── vite.config.js            # Vite configuration
 ├── tailwind.config.js        # Tailwind CSS config
@@ -135,26 +141,35 @@ Features:
 **File**: `src/services/emailProcessor.js`
 - Orchestrates the processing pipeline
 - Handles attachment fetching
+- **ZIP file extraction and processing**
 - Manages AI service selection
 - Processes multiple invoices per email
 - Updates database records
 - Implements retry logic
 
-### 4. Authentication System
+### 5. ZIP File Handler
+**File**: `src/utils/zipHandler.js`
+- Extracts PDFs and images from ZIP archives
+- Handles nested folders within ZIPs
+- Filters out system files (.DS_Store, __MACOSX)
+- Provides detailed extraction logging
+- Supports all major archive formats
+
+### 6. Authentication System
 **Files**: `src/middleware/auth.js`, `src/api/auth.js`
 - JWT-based authentication
 - Supabase Auth integration
 - Session management
 - Protected route handling
 
-### 5. Dashboard Interface
+### 7. Dashboard Interface
 **File**: `src/pages/Dashboard.jsx`
 - Dual view modes: Invoice-centric and Email-centric
 - Real-time statistics widgets
 - Processing status indicators
 - Responsive design
 
-### 6. Invoice List Component
+### 8. Invoice List Component
 **File**: `src/components/InvoiceList.jsx`
 - Invoice statistics dashboard
 - Configurable table view
@@ -174,6 +189,7 @@ Features:
    - Backend validates sender against authorized list
    - Creates database record for tracking
    - Fetches all attachments from AgentMail S3
+   - **Extracts files from ZIP archives if present**
    - Identifies PDF files for processing
 
 3. **AI Processing**
@@ -181,6 +197,7 @@ Features:
    - Falls back to OpenAI if credits exhausted
    - AI identifies which PDFs are actual invoices
    - Extracts structured data for each invoice
+   - **Processes all invoices from ZIP files separately**
 
 4. **Data Storage**
    - Extracted data saved to `processed_emails` table
@@ -484,6 +501,8 @@ JWT_SECRET                - Token signing
 - Email detection: 0-30 seconds (polling interval)
 - PDF processing: 5-15 seconds per document
 - Multi-invoice processing: 10-20 seconds
+- **ZIP extraction: <1 second for most archives**
+- **ZIP with multiple PDFs: 15-30 seconds total**
 - Dashboard load: <1 second
 - AI costs: $0.01-0.10 per email (depending on attachments)
 

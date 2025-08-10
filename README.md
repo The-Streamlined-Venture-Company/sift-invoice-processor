@@ -10,8 +10,9 @@
 
 Transform your invoice processing workflow with real-time AI automation. Send invoices to your dedicated inbox and watch as they're instantly processed, extracted, and organized - completely hands-free.
 
-## ✨ What's New (v1.2.0)
+## ✨ What's New (v1.3.0)
 
+- 📦 **ZIP File Support** - Automatically extracts and processes invoices from ZIP archives
 - 🚀 **Real-time Webhooks** - Instant processing via AgentMail webhooks
 - 📅 **Advanced Date Filtering** - Month picker, custom ranges, time presets
 - 📊 **Dynamic Statistics** - Real-time dashboard updates based on filters
@@ -22,6 +23,7 @@ Transform your invoice processing workflow with real-time AI automation. Send in
 
 ### Core Capabilities
 - ⚡ **Instant Processing** - Real-time webhooks process emails immediately
+- 📦 **ZIP File Support** - Extracts and processes invoices from compressed archives
 - 🤖 **Dual AI Engine** - Anthropic Claude 3.5 (PDFs) + OpenAI GPT-4 (images)
 - 📄 **Smart PDF Selection** - AI identifies invoices among multiple attachments
 - 💱 **Multi-Currency** - Automatic detection and formatting (£, €, $, ¥)
@@ -77,11 +79,13 @@ npm run dev:webhooks
 
 ## 📚 Documentation
 
+### 🎯 Core Documentation
+- **[Architecture](./docs/ARCHITECTURE.md)** - Complete technical design and implementation details
+- **[User Manual](./docs/USER-MANUAL.md)** - Comprehensive user guide with all features
+
 ### Essential Guides
 - **[Webhook Setup](./docs/WEBHOOK_SETUP.md)** - Configure real-time processing
 - **[Testing Guide](./docs/TESTING.md)** - Test webhooks and recovery
-- **[User Manual](./docs/USER-MANUAL.md)** - Complete user guide
-- **[Architecture](./docs/ARCHITECTURE.md)** - Technical design
 
 ### Setup Guides
 - **[Activation Checklist](./docs/guides/ACTIVATION_CHECKLIST.md)** - Step-by-step setup

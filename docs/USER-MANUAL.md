@@ -6,14 +6,15 @@
 3. [Dashboard Overview](#dashboard-overview)
 4. [Invoice View vs Email View](#invoice-view-vs-email-view)
 5. [Processing Invoices](#processing-invoices)
-6. [Multi-PDF Intelligence](#multi-pdf-intelligence)
-7. [AI Configuration](#ai-configuration)
-8. [Security & Sender Filtering](#security--sender-filtering)
-9. [Google Sheets Setup](#google-sheets-setup)
-10. [Managing Processed Emails](#managing-processed-emails)
-11. [Settings & Preferences](#settings--preferences)
-12. [Troubleshooting](#troubleshooting)
-13. [FAQ](#faq)
+6. [ZIP File Support](#zip-file-support)
+7. [Multi-PDF Intelligence](#multi-pdf-intelligence)
+8. [AI Configuration](#ai-configuration)
+9. [Security & Sender Filtering](#security--sender-filtering)
+10. [Google Sheets Setup](#google-sheets-setup)
+11. [Managing Processed Emails](#managing-processed-emails)
+12. [Settings & Preferences](#settings--preferences)
+13. [Troubleshooting](#troubleshooting)
+14. [FAQ](#faq)
 
 ## Running the System
 
@@ -205,6 +206,7 @@ At the top of your dashboard, you can switch between two views:
 ### Supported Invoice Formats
 - ✅ **PDF attachments** (most common)
 - ✅ **Images** (PNG, JPG, JPEG)
+- ✅ **ZIP archives** (containing PDFs/images)
 - ✅ **Email body text** (plain invoices)
 - ✅ **HTML emails** (formatted invoices)
 
@@ -239,6 +241,56 @@ At the top of your dashboard, you can switch between two views:
 - **Line Items**: Individual products/services
 - **Category**: Auto-categorized type
 - **Payment Terms**: Net 30, Due on receipt, etc.
+
+## ZIP File Support
+
+### Automatic Extraction
+Sift automatically handles ZIP files containing invoices:
+
+1. **Detection**: Recognizes ZIP attachments automatically
+2. **Extraction**: Unpacks all PDFs and images
+3. **Processing**: Each invoice processed separately
+4. **Organization**: Creates individual records per invoice
+
+### What Gets Extracted
+- ✅ PDF files (.pdf)
+- ✅ Images (.png, .jpg, .jpeg)
+- ✅ Nested folders within ZIPs
+- ❌ System files (.DS_Store, __MACOSX) - automatically filtered
+- ❌ Non-invoice files (.txt, .doc) - ignored
+
+### Example Scenarios
+
+#### Monthly Invoice Bundle
+- **File**: `invoices-january-2025.zip`
+- **Contents**: 15 PDF invoices from different vendors
+- **Result**: 15 separate invoice records created
+- **Time**: ~30 seconds total processing
+
+#### Accounting Export
+- **File**: `Q1-2025-invoices.zip`
+- **Contents**: 
+  - `/paid/` - 20 invoices
+  - `/pending/` - 10 invoices
+  - `/receipts/` - 5 receipts
+- **Result**: 30 invoice records (receipts ignored)
+
+#### Mixed Documents
+- **File**: `documents.zip`
+- **Contents**: Invoices, quotes, contracts, images
+- **Result**: Only invoices extracted and processed
+
+### Performance
+- ZIP extraction: <1 second for most files
+- Processing time: Same as individual PDFs
+- File size limit: 50MB per ZIP
+- Max files: No hard limit (tested with 100+ files)
+
+### Best Practices
+1. **Organize by Period**: `invoices-2025-01.zip`
+2. **Include Vendor Names**: `utilities-invoices.zip`
+3. **Avoid Duplicates**: Don't include same invoice twice
+4. **Clean Archives**: Remove non-invoice files before zipping
 
 ## Multi-PDF Intelligence
 

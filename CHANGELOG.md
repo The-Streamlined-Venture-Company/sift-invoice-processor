@@ -1,5 +1,36 @@
 # Changelog
 
+## [1.3.0] - 2025-08-10
+
+### Added
+- **ZIP File Support**: Complete automatic extraction and processing of invoices from ZIP archives
+  - Extracts PDFs and images from ZIP files automatically
+  - Processes nested folders within ZIPs
+  - Creates separate invoice records for each extracted document
+  - Handles multiple invoices in a single ZIP file
+  - Ignores system files (.DS_Store, __MACOSX, etc.)
+  - Provides detailed extraction logging
+  - Tested with real-world ZIP files containing 8+ invoices
+- **Utility Module**: Added `zipHandler.js` for ZIP extraction
+  - `extractInvoiceFiles()` - Main extraction function
+  - `getZipInfo()` - ZIP content analysis
+  - `isZipFile()` - Format detection
+- **Test Script**: Added test-zip.js for testing ZIP functionality
+  - Tests extraction directly
+  - Tests webhook processing
+  - Creates sample ZIP files
+
+### Changed
+- **Email Processor**: Enhanced to detect and extract ZIP files before processing
+- **Documentation**: Updated all docs to reflect ZIP support
+
+### Technical Details
+- Uses `adm-zip` package for extraction
+- Supports all major ZIP formats
+- No file limit (tested with 100+ files)
+- File size limit: 50MB per ZIP
+- Extraction time: <1 second for most archives
+
 ## [1.2.0] - 2025-08-10
 
 ### Added

@@ -4,6 +4,7 @@ import { extractInvoiceFromPDF, extractInvoiceFromMultiplePDFs } from './anthrop
 import { addToGoogleSheet } from './googleSheetsService.js';
 import { convertPDFToImages } from './pdfConverter.js';
 import { logProcessingEvent, EventTypes } from './loggingService.js';
+import { extractInvoiceFiles, isZipFile, getZipInfo } from '../utils/zipHandler.js';
 
 export const processIncomingEmail = async (emailData, agentmailInbox, existingEmailId = null) => {
   try {
@@ -113,17 +114,84 @@ const processEmailAsync = async (emailId, emailData, client) => {
       throw new Error(`Failed to fetch ${attachmentsWithoutData.length} attachment(s): ${attachmentsWithoutData.map(a => a.filename).join(', ')}`);
     }
 
+    // Process ZIP files first - extract their contents
+    const processedAttachments = [];
     for (const attachment of emailData.attachments || []) {
+      // Check if it's a ZIP file
+      if (attachment.mimetype === 'application/zip' || 
+          attachment.mimetype === 'application/x-zip-compressed' ||
+          attachment.filename?.toLowerCase().endsWith('.zip') ||
+          (attachment.buffer && isZipFile(attachment.buffer))) {
+        
+        console.log(`📦 Found ZIP file: ${attachment.filename}`);
+        
+        // Get ZIP info for logging
+        const zipInfo = getZipInfo(attachment.buffer);
+        if (zipInfo) {
+          console.log(`   Contents: ${zipInfo.pdfCount} PDFs, ${zipInfo.imageCount} images, ${zipInfo.otherCount} other files`);
+          await logProcessingEvent(
+            emailId,
+            EventTypes.ATTACHMENT_RECEIVED,
+            `ZIP file received: ${attachment.filename}`,
+            { 
+              filename: attachment.filename,
+              contents: zipInfo
+            }
+          );
+        }
+        
+        // Extract files from ZIP
+        try {
+          const extractedFiles = extractInvoiceFiles(attachment.buffer, attachment.filename);
+          
+          // Add extracted files as attachments
+          for (const extractedFile of extractedFiles) {
+            processedAttachments.push({
+              filename: extractedFile.filename,
+              mimetype: extractedFile.contentType,
+              buffer: extractedFile.content,
+              size: extractedFile.size,
+              fromZip: attachment.filename
+            });
+          }
+          
+          console.log(`✅ Extracted ${extractedFiles.length} files from ${attachment.filename}`);
+        } catch (error) {
+          console.error(`❌ Failed to extract ZIP file ${attachment.filename}:`, error);
+          await logProcessingEvent(
+            emailId,
+            EventTypes.ERROR,
+            `Failed to extract ZIP file: ${attachment.filename}`,
+            { error: error.message }
+          );
+        }
+      } else {
+        // Regular attachment, add to processed list
+        processedAttachments.push(attachment);
+      }
+    }
+
+    // Replace original attachments with processed ones (including extracted from ZIPs)
+    if (processedAttachments.length > 0) {
+      console.log(`📎 Total attachments to process: ${processedAttachments.length} (after ZIP extraction)`);
+    }
+
+    for (const attachment of processedAttachments) {
       if (attachment.mimetype === 'application/pdf') {
         if (useAnthropicForPDFs) {
           // Store PDF for direct Anthropic processing
           pdfAttachments.push(attachment);
-          console.log(`📄 PDF queued for Anthropic: ${attachment.filename}`);
+          const fromZipNote = attachment.fromZip ? ` (from ${attachment.fromZip})` : '';
+          console.log(`📄 PDF queued for Anthropic: ${attachment.filename}${fromZipNote}`);
           await logProcessingEvent(
             emailId,
             EventTypes.PDF_DETECTED,
-            `PDF detected: ${attachment.filename}`,
-            { filename: attachment.filename, size: attachment.buffer?.length }
+            `PDF detected: ${attachment.filename}${fromZipNote}`,
+            { 
+              filename: attachment.filename, 
+              size: attachment.buffer?.length,
+              fromZip: attachment.fromZip 
+            }
           );
         } else {
           // Convert PDF to images for GPT-4o processing
