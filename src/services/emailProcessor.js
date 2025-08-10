@@ -153,24 +153,27 @@ const processEmailAsync = async (emailId, emailData, client) => {
             console.log(`   Processing invoice: ${invoice.filename}`);
             
             // Create a separate record for each invoice
+            // Wrap the data in the expected structure
             const { data: newEmail } = await supabase
               .from('processed_emails')
               .insert({
                 client_id: client.id,
-                email_subject: `${email.subject} - ${invoice.filename}`,
-                from_email: email.from,
-                raw_content: email.text || email.body || '',
-                attachment_count: 1,
+                email_subject: `${emailData.subject} - ${invoice.filename}`,
+                email_from: emailData.from,
+                email_body: emailData.body || '',
+                attachments: [{
+                  filename: invoice.filename,
+                  mimetype: 'application/pdf'
+                }],
                 processing_status: 'completed',
-                extracted_data: invoice.data,
+                extracted_data: {
+                  data: invoice.data,
+                  confidence: invoice.confidence,
+                  confidence_explanation: invoice.confidence_explanation,
+                  confidence_issues: invoice.confidence_issues
+                },
                 confidence_score: invoice.confidence,
-                vendor: invoice.data.vendor,
-                total: invoice.data.total,
-                invoice_number: invoice.data.invoice_number,
-                invoice_date: invoice.data.date,
-                due_date: invoice.data.due_date,
-                currency: invoice.data.currency || 'GBP',
-                category: invoice.data.category
+                processed_at: new Date().toISOString()
               })
               .select()
               .single();
@@ -218,7 +221,7 @@ const processEmailAsync = async (emailId, emailData, client) => {
             fallbackImages,
             { 
               ...aiConfig, 
-              model: 'gpt-4-vision-preview',
+              model: 'gpt-4o',
               fallbackUsed: true,
               fallbackReason: `Anthropic failed: ${anthropicError.message}`
             }
@@ -268,7 +271,7 @@ const processEmailAsync = async (emailId, emailData, client) => {
     await supabase
       .from('processed_emails')
       .update({
-        extracted_data: extractedData.data,
+        extracted_data: extractedData, // Save the full structure including data, confidence, etc.
         processing_status: 'completed',
         confidence_score: extractedData.confidence,
         error_message: extractedData.confidence < 100 ? extractedData.confidence_explanation : null
@@ -291,7 +294,7 @@ const processEmailAsync = async (emailId, emailData, client) => {
       error: error.message,
       timestamp: new Date().toISOString(),
       stack: error.stack,
-      attachmentCount: pdfAttachments?.length || 0,
+      attachmentCount: emailData?.attachments?.length || 0,
       useAnthropicForPDFs: process.env.USE_ANTHROPIC_FOR_PDFS === 'true',
       fallbackUsed: error.message?.includes('Fallback') || false
     };
@@ -308,8 +311,8 @@ const processEmailAsync = async (emailId, emailData, client) => {
     // Log to help with debugging
     console.error('📧 Failed email details:', {
       emailId,
-      subject: email?.subject || 'Unknown',
-      from: email?.from || 'Unknown',
+      subject: emailData?.subject || 'Unknown',
+      from: emailData?.from || 'Unknown',
       error: error.message
     });
   }

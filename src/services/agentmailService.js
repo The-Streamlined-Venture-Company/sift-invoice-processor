@@ -11,9 +11,9 @@ const AGENTMAIL_API_BASE = 'https://api.agentmail.to/v0';
  */
 export const fetchAttachment = async (inboxId, threadId, attachmentId) => {
   try {
-    // URL encode the inbox ID in case it contains special characters like @
-    const encodedInboxId = encodeURIComponent(inboxId);
-    const url = `${AGENTMAIL_API_BASE}/inboxes/${encodedInboxId}/threads/${threadId}/attachments/${attachmentId}`;
+    // The API wants the FULL email address as the inbox_id
+    const fullInboxId = inboxId.includes('@') ? inboxId : `${inboxId}@agentmail.to`;
+    const url = `${AGENTMAIL_API_BASE}/inboxes/${fullInboxId}/threads/${threadId}/attachments/${attachmentId}`;
     
     console.log(`Fetching attachment: ${attachmentId} from thread: ${threadId}`);
     
@@ -53,7 +53,7 @@ export const fetchAttachment = async (inboxId, threadId, attachmentId) => {
 export const processAgentMailMessage = async (message, inboxId) => {
   const processedAttachments = [];
   
-  // Ensure inbox ID includes the domain
+  // The API wants the FULL email address as the inbox_id
   const fullInboxId = inboxId.includes('@') ? inboxId : `${inboxId}@agentmail.to`;
   
   // Check if message has attachments

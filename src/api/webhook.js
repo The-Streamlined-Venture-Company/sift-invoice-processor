@@ -47,11 +47,10 @@ router.post('/agentmail',
         console.log(`✅ Email from authorized sender: ${senderEmail}`);
       }
       
-      // Extract inbox from the message
+      // Extract inbox from the message - keep the full email address
       const toEmail = data.to?.[0]?.email || data.inbox_id || 'siftmail@agentmail.to';
-      const agentmailInbox = toEmail?.includes('@agentmail.to') 
-        ? toEmail.split('@')[0] 
-        : toEmail;
+      // Don't split the email - use the full address as the inbox identifier
+      const agentmailInbox = toEmail;
       
       // Process the message with attachment fetching
       console.log(`📎 Fetching attachments for thread: ${data.thread_id || data.id}`);
@@ -168,11 +167,11 @@ router.post('/agentmail/test',
         messageId: message.id
       };
 
-      // Extract inbox from email address
+      // Extract inbox from email address - keep full email
       const toEmail = emailData.to;
       const agentmailInbox = toEmail?.includes('@agentmail.to') 
-        ? toEmail.split('@')[0] 
-        : 'siftmail';
+        ? toEmail 
+        : 'siftmail@agentmail.to';
       
       console.log(`Processing test email for inbox: ${agentmailInbox}`);
       console.log(`Subject: ${emailData.subject}`);

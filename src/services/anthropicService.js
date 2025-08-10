@@ -182,7 +182,7 @@ export const extractInvoiceData = async (documentText, documentImages = [], aiCo
     }
 
     const response = await anthropic.messages.create({
-      model: aiConfig?.model || 'claude-3-sonnet-20240229',
+      model: aiConfig?.model || 'claude-3-5-sonnet-20241022',
       max_tokens: 2000,
       temperature: aiConfig?.temperature || 0.3,
       messages
@@ -370,7 +370,7 @@ export const extractInvoiceFromPDF = async (pdfBuffer, aiConfig = {}) => {
     const outputCost = (outputTokens / 1000000) * 15.00;
     const totalCost = inputCost + outputCost;
     
-    console.log('✅ Anthropic PDF extraction complete. Confidence:', confidence + '%');
+    console.log('✅ Anthropic PDF extraction complete. Confidence:', confidenceResult.score + '%');
     console.log('📊 Token Usage:');
     console.log(`   Input tokens: ${inputTokens.toLocaleString()}`);
     console.log(`   Output tokens: ${outputTokens.toLocaleString()}`);
@@ -409,7 +409,8 @@ export const extractInvoiceFromMultiplePDFs = async (pdfAttachments, aiConfig = 
     try {
       const {
         model = 'claude-3-5-sonnet-20241022',
-        temperature = 0.3
+        temperature = 0.3,
+        custom_fields = []
       } = aiConfig || {};
 
       console.log(`🤖 Using Anthropic to intelligently process ${pdfAttachments.length} PDFs (Attempt ${attempt}/${maxRetries})`);
@@ -420,11 +421,27 @@ export const extractInvoiceFromMultiplePDFs = async (pdfAttachments, aiConfig = 
         console.log(`   ${i+1}. ${pdf.filename} (${(pdf.buffer.length / 1024).toFixed(1)} KB)`);
       });
       
+      // Build prompt with custom fields if provided
+      let prompt = MULTI_PDF_EXTRACTION_PROMPT;
+      
+      if (custom_fields.length > 0) {
+        const enabledFields = custom_fields.filter(f => f.enabled);
+        if (enabledFields.length > 0) {
+          prompt += `\n\nCUSTOM FIELDS TO EXTRACT (in addition to standard fields):\n`;
+          enabledFields.forEach(field => {
+            const fieldKey = field.name.toLowerCase().replace(/\s+/g, '_');
+            const required = field.required ? ' (REQUIRED)' : '';
+            prompt += `- "${fieldKey}"${required}: ${field.description || field.name}\n`;
+          });
+          prompt += `\nInclude these custom fields in the extracted_data for EACH invoice found.`;
+        }
+      }
+      
       // Create content array with all PDFs
       const content = [
         {
           type: 'text',
-          text: MULTI_PDF_EXTRACTION_PROMPT + '\n\nDocuments provided:\n' + 
+          text: prompt + '\n\nDocuments provided:\n' + 
                 pdfAttachments.map((pdf, i) => `${i+1}. ${pdf.filename}`).join('\n')
         }
       ];

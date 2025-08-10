@@ -23,52 +23,61 @@ router.get('/', async (req, res) => {
 
     // Transform emails into invoice-centric format
     const invoices = emails
-      .filter(email => 
-        email.extracted_data && 
-        !email.extracted_data.error &&
-        email.extracted_data.vendor
-      )
-      .map(email => ({
-        id: email.id,
-        email_id: email.id,
-        client_id: email.client_id,
-        client_name: email.clients?.company_name,
+      .filter(email => {
+        // Handle both old and new data structures
+        const data = email.extracted_data?.data || email.extracted_data;
+        return (
+          email.extracted_data && 
+          !email.extracted_data.error &&
+          (data?.vendor || data?.total)
+        );
+      })
+      .map(email => {
+        // Handle both old and new data structures
+        const data = email.extracted_data?.data || email.extracted_data;
         
-        // Invoice details
-        vendor: email.extracted_data.vendor,
-        invoice_number: email.extracted_data.invoice_number,
-        invoice_date: email.extracted_data.date,
-        due_date: email.extracted_data.due_date,
+        return {
+          id: email.id,
+          email_id: email.id,
+          client_id: email.client_id,
+          client_name: email.clients?.company_name,
+          
+          // Invoice details
+          vendor: data.vendor,
+          invoice_number: data.invoice_number,
+          invoice_date: data.date,
+          due_date: data.due_date,
+          
+          // Financial
+          subtotal: data.subtotal,
+          tax: data.tax,
+          total: data.total,
+          currency: data.currency || 'USD',
+          
+          // Additional
+          category: data.category,
+          payment_terms: data.payment_terms,
+          line_items: data.line_items,
+          
+          // New accounting fields
+          project: data.project,
+          description: data.description,
+          account_number: data.account_number,
+          bank_name: data.bank_name,
+          sort_code: data.sort_code,
+          
+          // Include full extracted_data for custom fields
+          extracted_data: email.extracted_data,
         
-        // Financial
-        subtotal: email.extracted_data.subtotal,
-        tax: email.extracted_data.tax,
-        total: email.extracted_data.total,
-        currency: email.extracted_data.currency || 'USD',
-        
-        // Additional
-        category: email.extracted_data.category,
-        payment_terms: email.extracted_data.payment_terms,
-        line_items: email.extracted_data.line_items,
-        
-        // New accounting fields
-        project: email.extracted_data.project,
-        description: email.extracted_data.description,
-        account_number: email.extracted_data.account_number,
-        bank_name: email.extracted_data.bank_name,
-        sort_code: email.extracted_data.sort_code,
-        
-        // Include full extracted_data for custom fields
-        extracted_data: email.extracted_data,
-        
-        // Metadata
-        confidence_score: email.confidence_score,
-        processing_status: email.processing_status,
-        email_subject: email.email_subject,
-        email_from: email.email_from,
-        created_at: email.created_at,
-        error_message: email.error_message // For confidence explanation
-      }));
+          // Metadata
+          confidence_score: email.confidence_score,
+          processing_status: email.processing_status,
+          email_subject: email.email_subject,
+          email_from: email.email_from,
+          created_at: email.created_at,
+          error_message: email.error_message // For confidence explanation
+        };
+      });
 
     res.json({
       success: true,
