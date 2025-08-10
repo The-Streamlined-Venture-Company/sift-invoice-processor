@@ -1,5 +1,37 @@
 # Changelog
 
+## [1.2.0] - 2025-08-10
+
+### Added
+- **Date Filtering System**: Comprehensive time-based invoice filtering
+  - Month picker for easy monthly navigation
+  - Custom date range selection with date pickers
+  - Time frame presets (This Month, Last Month, Last 3/6 Months, This Year)
+  - Default view now shows "This Month" invoices
+- **Dynamic Statistics**: Widgets now update based on active filters
+  - Shows filtered invoice counts and totals
+  - Real-time updates when changing date/currency filters
+- **Export Functionality**: Added export dropdown with placeholders for:
+  - Google Sheets
+  - Excel (.xlsx)
+  - CSV
+  - PDF Report
+
+### Changed
+- **Filter Bar Layout**: Reorganized for better UX
+  - Time and currency filters grouped together on left
+  - Export button isolated on right
+  - Added visual separator between filter groups
+  - Removed unnecessary helper text
+- **Invoice Date Handling**: All date filtering now exclusively uses `invoice_date` field
+- **Default Time Frame**: Changed from "All Time" to "This Month"
+
+### Fixed
+- **Total Amount Calculation**: Fixed widget showing £0 by using correct field names
+  - Changed from `total_amount` to `total`
+  - Changed from `vendor_name` to `vendor`
+- **Statistics Accuracy**: Widgets now correctly calculate totals from filtered data
+
 ## [1.1.0] - 2025-08-10
 
 ### Added
