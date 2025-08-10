@@ -119,7 +119,7 @@ async function main() {
   
   // Check if server is running
   try {
-    const response = await fetch(`http://localhost:${PORT}/health`);
+    const response = await fetch(`http://localhost:${PORT}/api/health`);
     if (!response.ok) {
       console.log(`⚠️  Server not responding on port ${PORT}`);
       console.log('💡 Start your server first: npm run dev:server');

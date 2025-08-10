@@ -12,6 +12,9 @@
     "webhooks:local": "node scripts/start-local-webhooks.js",
     "webhooks:update": "node scripts/update-agentmail-webhook.js",
     "webhooks:info": "node scripts/update-agentmail-webhook.js info",
+    "test:webhook": "node scripts/test-webhook.js",
+    "recover": "node scripts/check-and-recover.js",
+    "recover:watch": "node scripts/check-and-recover.js --watch",
     "build": "vite build",
     "preview": "vite preview",
     "start": "NODE_ENV=production node server.js"
