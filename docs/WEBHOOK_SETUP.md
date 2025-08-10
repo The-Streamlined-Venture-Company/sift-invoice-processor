@@ -9,9 +9,25 @@ We have an existing webhook configured with AgentMail:
 
 ## Local Development Setup
 
-For local development, you need to expose your local server to the internet so AgentMail can send webhooks to it.
+### Quick Start (Automated) 🚀
 
-### Using ngrok (Recommended)
+The easiest way to test webhooks locally:
+
+```bash
+# Start everything with webhooks enabled
+npm run dev:webhooks
+```
+
+This command will:
+1. Start the backend server
+2. Start the frontend
+3. Automatically set up ngrok tunnel
+4. Update AgentMail webhook URL
+5. Show you the webhook URL for testing
+
+### Manual Setup
+
+If you prefer to set things up manually:
 
 1. **Install ngrok**:
    ```bash
@@ -21,32 +37,31 @@ For local development, you need to expose your local server to the internet so A
 
 2. **Start your local server**:
    ```bash
-   npm run dev:server  # Starts server on port 3001
+   npm run server:dev  # Starts server on port 3001
    ```
 
-3. **Start ngrok tunnel**:
+3. **In a new terminal, run the webhook setup**:
+   ```bash
+   npm run webhooks:local
+   ```
+   
+   Or manually:
    ```bash
    ngrok http 3001
-   ```
-   This will give you a URL like: `https://abc123.ngrok-free.app`
-
-4. **Update the webhook URL**:
-   ```bash
-   node scripts/update-agentmail-webhook.js update https://abc123.ngrok-free.app/webhook/agentmail
+   # Copy the URL (e.g., https://abc123.ngrok-free.app)
+   npm run webhooks:update update https://abc123.ngrok-free.app/webhook/agentmail
    ```
 
-### Using the Webhook Manager Script
-
-The `scripts/update-agentmail-webhook.js` script helps manage the webhook:
+### Webhook Management Commands
 
 ```bash
-# Get current webhook info
-node scripts/update-agentmail-webhook.js info
+# Check current webhook status
+npm run webhooks:info
 
-# Update webhook URL (for ngrok or production)
-node scripts/update-agentmail-webhook.js update <new-url>
+# Update webhook URL manually
+npm run webhooks:update update <new-url>
 
-# List all webhooks
+# List all webhooks (using the script directly)
 node scripts/update-agentmail-webhook.js list
 ```
 

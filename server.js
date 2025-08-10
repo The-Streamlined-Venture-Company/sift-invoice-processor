@@ -54,7 +54,10 @@ app.use('/api/invoices', invoiceRoutes); // Invoice-centric API
 app.use('/api/settings', settingsRoutes); // Settings management
 app.use('/api/logs', logsRoutes); // Processing logs
 
-// Health check
+// Health check endpoints
+app.get('/health', (req, res) => {
+  res.json({ status: 'ok', timestamp: new Date().toISOString() });
+});
 app.get('/api/health', (req, res) => {
   res.json({ status: 'healthy', timestamp: new Date().toISOString() });
 });
