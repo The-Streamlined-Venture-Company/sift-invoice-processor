@@ -326,11 +326,12 @@ export default function ConfigurableTable({ invoices = [] }) {
           const customField = customFields.find(f => f.id === fieldId);
           
           if (customField) {
-            // Try to get value from extracted_data or custom_fields
+            // Try to get value from various locations in the data structure
             const fieldKey = customField.name.toLowerCase().replace(/\s+/g, '_');
-            const value = invoice.extracted_data?.[fieldKey] || 
-                         invoice.custom_fields?.[fieldKey] || 
-                         invoice[fieldKey];
+            const value = invoice[fieldKey] ||
+                         invoice.extracted_data?.data?.[fieldKey] ||
+                         invoice.extracted_data?.[fieldKey] || 
+                         invoice.custom_fields?.[fieldKey];
             
             if (value !== undefined && value !== null && value !== '') {
               // Format based on field type

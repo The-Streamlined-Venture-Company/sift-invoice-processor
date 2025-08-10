@@ -89,13 +89,13 @@ class ApiClient {
   }
 
   async getProcessedEmails(page = 1, limit = 10) {
-    // Try the direct emails endpoint first
-    try {
-      return await this.request(`/api/emails?page=${page}&limit=${limit}`);
-    } catch (error) {
-      // Fallback to clients endpoint
-      return this.request(`/api/clients/emails?page=${page}&limit=${limit}`);
-    }
+    // Use the invoices endpoint which returns the correct data structure
+    const response = await this.request(`/api/invoices?page=${page}&limit=${limit}`);
+    // Transform the response to match what Dashboard expects
+    return {
+      emails: response.invoices || [],
+      count: response.count || 0
+    };
   }
 
   async reprocessEmail(emailId) {

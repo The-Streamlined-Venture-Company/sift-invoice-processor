@@ -6,7 +6,8 @@ import {
   LogOut,
   Brain,
   Sparkles,
-  ChevronLeft
+  ChevronLeft,
+  Activity
 } from 'lucide-react'
 import { useState } from 'react'
 import { supabase } from '../utils/supabaseClient'
@@ -23,6 +24,7 @@ function Layout({ children }) {
 
   const navigation = [
     { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
+    { name: 'Logs', href: '/logs', icon: Activity },
     { name: 'AI Config', href: '/ai-config', icon: Brain },
     { name: 'Sheets', href: '/sheet-config', icon: FileSpreadsheet },
     { name: 'Settings', href: '/settings', icon: Settings },

@@ -58,12 +58,15 @@ export function calculateCurrencyTotals(emails) {
   const totals = {};
   
   emails.forEach(email => {
-    if (email.extracted_data?.total) {
-      const currency = email.extracted_data.currency || 'USD';
+    // Check for total in multiple places based on data structure
+    const total = email.total || email.extracted_data?.data?.total || email.extracted_data?.total;
+    const currency = email.currency || email.extracted_data?.data?.currency || email.extracted_data?.currency || 'USD';
+    
+    if (total) {
       if (!totals[currency]) {
         totals[currency] = 0;
       }
-      totals[currency] += parseFloat(email.extracted_data.total);
+      totals[currency] += parseFloat(total);
     }
   });
   

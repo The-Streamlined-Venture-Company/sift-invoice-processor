@@ -52,8 +52,10 @@ function Dashboard() {
           if (email.processing_status === 'completed') acc.completed++
           if (email.processing_status === 'processing') acc.processing++
           if (email.processing_status === 'failed') acc.failed++
-          if (email.extracted_data?.total) {
-            acc.totalAmount += parseFloat(email.extracted_data.total)
+          // Check for total in multiple places based on data structure
+          const total = email.total || email.extracted_data?.data?.total || email.extracted_data?.total
+          if (total) {
+            acc.totalAmount += parseFloat(total)
           }
           if (email.confidence_score) {
             acc.totalConfidence += email.confidence_score
@@ -281,7 +283,7 @@ function Dashboard() {
               <Mail className="w-12 h-12 text-gray-300 mx-auto mb-4" />
               <p className="text-gray-500">No emails processed yet</p>
               <p className="text-sm text-gray-400 mt-2">
-                Forward an invoice to <span className="font-mono">sift@agentmail.to</span>
+                Forward an invoice to <span className="font-mono">siftmail@agentmail.to</span>
               </p>
             </div>
           ) : (

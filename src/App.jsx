@@ -6,6 +6,7 @@ import AIConfig from './pages/AIConfig'
 import SheetConfig from './pages/SheetConfig'
 import EmailDetails from './pages/EmailDetails'
 import Settings from './pages/Settings'
+import Logs from './pages/Logs'
 import Login from './pages/Login'
 import Register from './pages/Register'
 import Landing from './pages/Landing'
@@ -53,6 +54,7 @@ function App() {
         <Route path="/ai-config" element={<AIConfig />} />
         <Route path="/sheet-config" element={<SheetConfig />} />
         <Route path="/settings" element={<Settings />} />
+        <Route path="/logs" element={<Logs />} />
         <Route path="/emails/:id" element={<EmailDetails />} />
         <Route path="*" element={<Navigate to="/dashboard" replace />} />
       </Routes>
