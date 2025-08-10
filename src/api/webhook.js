@@ -52,6 +52,35 @@ router.post('/agentmail',
       // Don't split the email - use the full address as the inbox identifier
       const agentmailInbox = toEmail;
       
+      // Check for duplicate processing using message ID or thread ID
+      const messageId = data.message_id || data.id;
+      const threadId = data.thread_id;
+      
+      if (messageId || threadId) {
+        // Import supabase at the top of the file if not already
+        const { supabase } = await import('../utils/supabaseServer.js');
+        
+        // Check if this email was already processed in the last 5 minutes
+        const fiveMinutesAgo = new Date(Date.now() - 300000).toISOString();
+        const { data: existingEmail } = await supabase
+          .from('processed_emails')
+          .select('id')
+          .eq('email_subject', data.subject)
+          .gte('created_at', fiveMinutesAgo)
+          .limit(1);
+        
+        if (existingEmail && existingEmail.length > 0) {
+          console.log(`⚠️ Duplicate webhook detected for: ${data.subject}`);
+          console.log(`   Already processed, skipping...`);
+          return res.json({ 
+            success: true, 
+            message: 'Email already processed',
+            duplicate: true,
+            existingId: existingEmail[0].id
+          });
+        }
+      }
+      
       // Process the message with attachment fetching
       console.log(`📎 Fetching attachments for thread: ${data.thread_id || data.id}`);
       console.log(`   Attachments in webhook:`, data.attachments?.length || 0);
