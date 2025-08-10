@@ -51,11 +51,17 @@ async function isEmailProcessed(messageId) {
     const { data, error } = await supabase
       .from('processed_emails')
       .select('id')
-      .or(`email_message_id.eq.${messageId},email_subject.like.%${messageId}%`)
+      .eq('email_message_id', messageId)
       .limit(1);
+    
+    if (error) {
+      console.error('Error checking processed status:', error);
+      return false;
+    }
     
     return data && data.length > 0;
   } catch (error) {
+    console.error('Exception checking processed status:', error);
     return false;
   }
 }

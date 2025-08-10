@@ -22,6 +22,7 @@ export const processIncomingEmail = async (emailData, agentmailInbox) => {
         client_id: client.id,
         email_subject: emailData.subject,
         email_from: emailData.from,
+        email_message_id: emailData.messageId || emailData.message_id || null,
         processing_status: 'processing'
       })
       .select()
@@ -160,6 +161,7 @@ const processEmailAsync = async (emailId, emailData, client) => {
                 client_id: client.id,
                 email_subject: `${emailData.subject} - ${invoice.filename}`,
                 email_from: emailData.from,
+                email_message_id: `${emailData.messageId || emailData.message_id || ''}_${index}`,
                 email_body: emailData.body || '',
                 attachments: [{
                   filename: invoice.filename,

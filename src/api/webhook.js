@@ -52,26 +52,28 @@ router.post('/agentmail',
       // Don't split the email - use the full address as the inbox identifier
       const agentmailInbox = toEmail;
       
-      // Check for duplicate processing using message ID or thread ID
+      // Check for duplicate processing using message ID
       const messageId = data.message_id || data.id;
-      const threadId = data.thread_id;
       
-      if (messageId || threadId) {
+      if (messageId) {
         // Import supabase at the top of the file if not already
         const { supabase } = await import('../utils/supabaseServer.js');
         
-        // Check if this email was already processed in the last 5 minutes
-        const fiveMinutesAgo = new Date(Date.now() - 300000).toISOString();
-        const { data: existingEmail } = await supabase
+        // Check if this specific message ID was already processed
+        const { data: existingEmail, error: dupCheckError } = await supabase
           .from('processed_emails')
           .select('id')
-          .eq('email_subject', data.subject)
-          .gte('created_at', fiveMinutesAgo)
+          .eq('email_message_id', messageId)
           .limit(1);
         
+        if (dupCheckError) {
+          console.error('Error checking for duplicates:', dupCheckError);
+        }
+        
         if (existingEmail && existingEmail.length > 0) {
-          console.log(`⚠️ Duplicate webhook detected for: ${data.subject}`);
-          console.log(`   Already processed, skipping...`);
+          console.log(`⚠️ Duplicate webhook detected for message ID: ${messageId}`);
+          console.log(`   Subject: ${data.subject}`);
+          console.log(`   Already processed with ID: ${existingEmail[0].id}`);
           return res.json({ 
             success: true, 
             message: 'Email already processed',
