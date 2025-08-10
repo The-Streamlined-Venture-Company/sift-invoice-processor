@@ -1,5 +1,6 @@
 import { supabase } from '../utils/supabaseServer.js';
 import { extractInvoiceData } from './openaiService.js';
+import { extractInvoiceFromPDF, extractInvoiceFromMultiplePDFs } from './anthropicService.js';
 import { addToGoogleSheet } from './googleSheetsService.js';
 import { convertPDFToImages } from './pdfConverter.js';
 
@@ -41,19 +42,54 @@ const processEmailAsync = async (emailId, emailData, client) => {
   try {
     let documentText = '';
     let documentImages = [];
+    let pdfAttachments = [];
 
-    for (const attachment of emailData.attachments) {
+    // Check if we should use Anthropic for PDFs
+    const useAnthropicForPDFs = process.env.USE_ANTHROPIC_FOR_PDFS === 'true';
+    
+    // CRITICAL: Check if attachments exist and are properly loaded
+    if (!emailData.attachments || emailData.attachments.length === 0) {
+      console.warn('⚠️ No attachments found in email data');
+      console.warn('   Subject:', emailData.subject);
+      console.warn('   From:', emailData.from);
+      
+      // If we expect attachments but don't have them, this is a problem
+      // Check for invoice-related keywords in subject
+      const invoiceKeywords = ['invoice', 'bill', 'payment', 'certificate', 'statement'];
+      const hasInvoiceKeyword = invoiceKeywords.some(keyword => 
+        emailData.subject && emailData.subject.toLowerCase().includes(keyword)
+      );
+      
+      if (hasInvoiceKeyword) {
+        throw new Error(`Expected invoice attachments but none were provided. Subject: ${emailData.subject}`);
+      }
+    }
+    
+    // Also check if we have attachments but no buffers (fetch failed)
+    const attachmentsWithoutData = emailData.attachments?.filter(a => !a.buffer) || [];
+    if (attachmentsWithoutData.length > 0) {
+      console.error('❌ Attachments without data:', attachmentsWithoutData.map(a => a.filename));
+      throw new Error(`Failed to fetch ${attachmentsWithoutData.length} attachment(s): ${attachmentsWithoutData.map(a => a.filename).join(', ')}`);
+    }
+
+    for (const attachment of emailData.attachments || []) {
       if (attachment.mimetype === 'application/pdf') {
-        // Convert PDF to images for GPT-5/GPT-4o processing
-        console.log(`Converting PDF to images: ${attachment.filename}`);
-        try {
-          const pdfImages = await convertPDFToImages(attachment.buffer);
-          documentImages.push(...pdfImages);
-          console.log(`✅ Converted ${attachment.filename} to ${pdfImages.length} image(s)`);
-        } catch (error) {
-          console.error(`Failed to convert PDF ${attachment.filename}:`, error);
-          // Fallback to text extraction
-          documentText += `[PDF: ${attachment.filename} - conversion failed]\n`;
+        if (useAnthropicForPDFs) {
+          // Store PDF for direct Anthropic processing
+          pdfAttachments.push(attachment);
+          console.log(`📄 PDF queued for Anthropic: ${attachment.filename}`);
+        } else {
+          // Convert PDF to images for GPT-4o processing
+          console.log(`Converting PDF to images: ${attachment.filename}`);
+          try {
+            const pdfImages = await convertPDFToImages(attachment.buffer);
+            documentImages.push(...pdfImages);
+            console.log(`✅ Converted ${attachment.filename} to ${pdfImages.length} image(s)`);
+          } catch (error) {
+            console.error(`Failed to convert PDF ${attachment.filename}:`, error);
+            // Fallback to text extraction
+            documentText += `[PDF: ${attachment.filename} - conversion failed]\n`;
+          }
         }
       } else if (attachment.mimetype.startsWith('image/')) {
         documentImages.push({
@@ -72,19 +108,170 @@ const processEmailAsync = async (emailId, emailData, client) => {
       .select('*')
       .eq('client_id', client.id)
       .single();
+    
+    // Get custom fields configuration
+    const { data: clientWithFields } = await supabase
+      .from('clients')
+      .select('custom_fields')
+      .eq('id', client.id)
+      .single();
+    
+    // Merge custom fields into AI config
+    const enhancedAiConfig = {
+      ...aiConfig,
+      custom_fields: clientWithFields?.custom_fields || []
+    };
 
-    const extractedData = await extractInvoiceData(
-      documentText,
-      documentImages,
-      aiConfig
-    );
+    let extractedData;
+    
+    // Multi-layer fallback system for maximum reliability
+    if (pdfAttachments.length > 0 && useAnthropicForPDFs) {
+      console.log(`🎯 Primary: Anthropic for direct PDF processing (${pdfAttachments.length} PDFs)`);
+      
+      try {
+        if (pdfAttachments.length === 1) {
+          // Single PDF - process it directly
+          extractedData = await extractInvoiceFromPDF(
+            pdfAttachments[0].buffer,
+            enhancedAiConfig
+          );
+        } else {
+          // Multiple PDFs - let Anthropic process ALL invoices
+          extractedData = await extractInvoiceFromMultiplePDFs(
+            pdfAttachments,
+            enhancedAiConfig
+          );
+        }
+        console.log('✅ Anthropic processing successful');
+        
+        // Check if we got multiple invoices
+        if (extractedData.multiple_invoices) {
+          console.log(`📄 Processing ${extractedData.invoice_count} invoices from the same email`);
+          
+          // Process each invoice separately
+          for (const invoice of extractedData.invoices) {
+            console.log(`   Processing invoice: ${invoice.filename}`);
+            
+            // Create a separate record for each invoice
+            const { data: newEmail } = await supabase
+              .from('processed_emails')
+              .insert({
+                client_id: client.id,
+                email_subject: `${email.subject} - ${invoice.filename}`,
+                from_email: email.from,
+                raw_content: email.text || email.body || '',
+                attachment_count: 1,
+                processing_status: 'completed',
+                extracted_data: invoice.data,
+                confidence_score: invoice.confidence,
+                vendor: invoice.data.vendor,
+                total: invoice.data.total,
+                invoice_number: invoice.data.invoice_number,
+                invoice_date: invoice.data.date,
+                due_date: invoice.data.due_date,
+                currency: invoice.data.currency || 'GBP',
+                category: invoice.data.category
+              })
+              .select()
+              .single();
+              
+            if (newEmail && client.google_sheet_id && invoice.confidence >= (aiConfig?.confidence_threshold || 85)) {
+              await addToGoogleSheet(
+                client.google_sheet_id,
+                invoice.data,
+                client.sheet_settings
+              );
+            }
+          }
+          
+          // Update the original email record to show it had multiple invoices
+          await supabase
+            .from('processed_emails')
+            .update({
+              processing_status: 'completed',
+              extracted_data: { 
+                multiple_invoices: true, 
+                invoice_count: extractedData.invoice_count,
+                invoices_processed: extractedData.invoices.map(i => i.filename)
+              }
+            })
+            .eq('id', emailId);
+            
+          return; // Exit early since we've handled all invoices
+        }
+      } catch (anthropicError) {
+        console.log('⚠️ Anthropic failed, falling back to OpenAI Vision...');
+        console.log('   Error:', anthropicError.message);
+        
+        // Fallback: Convert PDFs to images and use OpenAI Vision
+        try {
+          const fallbackImages = [];
+          for (const pdf of pdfAttachments) {
+            console.log(`   Converting ${pdf.filename} to images...`);
+            const pdfImages = await convertPDFToImages(pdf.buffer);
+            fallbackImages.push(...pdfImages);
+          }
+          
+          console.log(`   🖼️ Converted ${pdfAttachments.length} PDFs to ${fallbackImages.length} images`);
+          extractedData = await extractInvoiceData(
+            documentText,
+            fallbackImages,
+            { 
+              ...aiConfig, 
+              model: 'gpt-4-vision-preview',
+              fallbackUsed: true,
+              fallbackReason: `Anthropic failed: ${anthropicError.message}`
+            }
+          );
+          console.log('✅ OpenAI Vision fallback successful');
+        } catch (openaiError) {
+          console.error('❌ Both Anthropic and OpenAI failed');
+          throw new Error(`All AI providers failed. Anthropic: ${anthropicError.message}. OpenAI: ${openaiError.message}`);
+        }
+      }
+    } else {
+      // Use OpenAI with converted images or text (original path)
+      console.log('🎯 Using OpenAI Vision (Anthropic disabled or no PDFs)');
+      extractedData = await extractInvoiceData(
+        documentText,
+        documentImages,
+        aiConfig
+      );
+    }
 
+    // CRITICAL: Only mark as completed if we have valid invoice data
+    const hasValidInvoiceData = extractedData.data && 
+                                extractedData.data.vendor && 
+                                extractedData.data.total &&
+                                extractedData.confidence >= 50; // Minimum 50% confidence
+    
+    if (!hasValidInvoiceData) {
+      console.error('❌ Invalid invoice data extracted:', {
+        vendor: extractedData.data?.vendor,
+        total: extractedData.data?.total,
+        confidence: extractedData.confidence
+      });
+      
+      await supabase
+        .from('processed_emails')
+        .update({
+          extracted_data: extractedData.data,
+          processing_status: 'failed',
+          confidence_score: extractedData.confidence,
+          error_message: `Failed to extract valid invoice data. Confidence: ${extractedData.confidence}%. ${extractedData.confidence_explanation || ''}`
+        })
+        .eq('id', emailId);
+      
+      throw new Error(`Invoice extraction failed with ${extractedData.confidence}% confidence`);
+    }
+    
     await supabase
       .from('processed_emails')
       .update({
         extracted_data: extractedData.data,
         processing_status: 'completed',
-        confidence_score: extractedData.confidence
+        confidence_score: extractedData.confidence,
+        error_message: extractedData.confidence < 100 ? extractedData.confidence_explanation : null
       })
       .eq('id', emailId);
 
@@ -99,13 +286,32 @@ const processEmailAsync = async (emailId, emailData, client) => {
   } catch (error) {
     console.error('Error in async email processing:', error);
     
+    // Create detailed error report
+    const errorDetails = {
+      error: error.message,
+      timestamp: new Date().toISOString(),
+      stack: error.stack,
+      attachmentCount: pdfAttachments?.length || 0,
+      useAnthropicForPDFs: process.env.USE_ANTHROPIC_FOR_PDFS === 'true',
+      fallbackUsed: error.message?.includes('Fallback') || false
+    };
+    
     await supabase
       .from('processed_emails')
       .update({
         processing_status: 'failed',
-        extracted_data: { error: error.message }
+        extracted_data: errorDetails,
+        error_message: error.message
       })
       .eq('id', emailId);
+      
+    // Log to help with debugging
+    console.error('📧 Failed email details:', {
+      emailId,
+      subject: email?.subject || 'Unknown',
+      from: email?.from || 'Unknown',
+      error: error.message
+    });
   }
 };
 

@@ -9,6 +9,8 @@ import webhookRoutes from './src/api/webhook.js';
 import clientRoutes from './src/api/clients.js';
 import authRoutes from './src/api/auth.js';
 import emailRoutes from './src/api/emails.js';
+import invoiceRoutes from './src/api/invoices.js';
+import settingsRoutes from './src/api/settings.js';
 
 dotenv.config();
 
@@ -34,7 +36,7 @@ app.use(helmet({
 // CORS only needed in development when Vite runs on different port
 if (isDevelopment) {
   app.use(cors({
-    origin: ['http://localhost:5173', 'http://localhost:5174', 'http://localhost:5175'],
+    origin: ['http://localhost:5173', 'http://localhost:5174', 'http://localhost:5175', 'http://localhost:5176', 'http://localhost:5177'],
     credentials: true
   }));
 }
@@ -47,6 +49,8 @@ app.use('/webhook', webhookRoutes);
 app.use('/api/auth', limiter, authRoutes);
 app.use('/api/clients', limiter, clientRoutes);
 app.use('/api/emails', emailRoutes); // No rate limit for emails endpoint during development
+app.use('/api/invoices', invoiceRoutes); // Invoice-centric API
+app.use('/api/settings', settingsRoutes); // Settings management
 
 // Health check
 app.get('/api/health', (req, res) => {

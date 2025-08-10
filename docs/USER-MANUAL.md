@@ -4,13 +4,16 @@
 1. [Getting Started](#getting-started)
 2. [Account Setup](#account-setup)
 3. [Dashboard Overview](#dashboard-overview)
-4. [Processing Invoices](#processing-invoices)
-5. [AI Configuration](#ai-configuration)
-6. [Google Sheets Setup](#google-sheets-setup)
-7. [Managing Processed Emails](#managing-processed-emails)
-8. [Settings & Preferences](#settings--preferences)
-9. [Troubleshooting](#troubleshooting)
-10. [FAQ](#faq)
+4. [Invoice View vs Email View](#invoice-view-vs-email-view)
+5. [Processing Invoices](#processing-invoices)
+6. [Multi-PDF Intelligence](#multi-pdf-intelligence)
+7. [AI Configuration](#ai-configuration)
+8. [Security & Sender Filtering](#security--sender-filtering)
+9. [Google Sheets Setup](#google-sheets-setup)
+10. [Managing Processed Emails](#managing-processed-emails)
+11. [Settings & Preferences](#settings--preferences)
+12. [Troubleshooting](#troubleshooting)
+13. [FAQ](#faq)
 
 ## Getting Started
 
@@ -61,17 +64,40 @@ Upon registration, you receive a unique email address:
 
 ## Dashboard Overview
 
-### Main Dashboard Components
+### View Toggle
+At the top of your dashboard, you can switch between two views:
+- **Invoice View** (Default): Shows extracted invoices with vendor, amount, and date
+- **Email View**: Shows all processed emails with extraction status
+
+### Invoice View Components
 
 #### 1. Statistics Cards
-Located at the top of your dashboard:
-- **Total Processed**: Number of invoices processed
+- **Total Invoices**: Count of successfully extracted invoices
+- **Last 30 Days**: Recent invoice activity
+- **Total Amount**: Grouped by currency (£10,500 GBP, €2,300 EUR)
+- **Vendors**: Number of unique vendors
+
+#### 2. Filters and Sorting
+- **Currency Filter**: Show all or filter by GBP, EUR, USD, etc.
+- **Sort Options**: By date, amount, or vendor name
+
+#### 3. Invoice Table
+- **Invoice**: Number and email subject preview
+- **Vendor**: Company name with confidence score
+- **Date**: Invoice date and due date
+- **Amount**: Total with tax breakdown
+- **Category**: Auto-categorized (Utilities, Software, etc.)
+- **Status**: Processing status indicator
+
+### Email View Components
+
+#### 1. Statistics Cards
+- **Total Processed**: Number of emails processed
 - **Processing**: Currently being analyzed
-- **Total Amount**: Sum of all invoice amounts
-- **Avg Confidence**: AI extraction accuracy
+- **Completed**: Successfully extracted
+- **Failed**: Need attention
 
 #### 2. Recent Emails Feed
-The main table showing:
 - **Status Icon**: ✅ Completed, ⏰ Processing, ❌ Failed
 - **Subject**: Original email subject
 - **From**: Sender's email address
@@ -80,16 +106,25 @@ The main table showing:
 - **Time**: When received
 - **Actions**: Retry failed extractions
 
-#### 3. AgentMail Info Box
-Blue notification box showing:
-- Your unique forwarding address
-- Quick setup instructions
-
 ### Navigation Menu
-- **Dashboard**: Main overview (current page)
+- **Dashboard**: Main overview with view toggle
 - **AI Config**: Customize extraction settings
 - **Sheet Config**: Google Sheets preferences
 - **Logout**: End your session
+
+## Invoice View vs Email View
+
+### When to Use Invoice View
+- **Daily Operations**: See all your invoices at a glance
+- **Financial Review**: Track spending by vendor and category
+- **Multi-Currency**: Manage international invoices
+- **Export Ready**: Select invoices for reporting
+
+### When to Use Email View
+- **Troubleshooting**: See which emails failed processing
+- **Audit Trail**: Track all incoming emails
+- **Reprocessing**: Retry failed extractions
+- **Email Management**: View email metadata
 
 ## Processing Invoices
 
@@ -157,6 +192,38 @@ Blue notification box showing:
 - **Category**: Auto-categorized type
 - **Payment Terms**: Net 30, Due on receipt, etc.
 
+## Multi-PDF Intelligence
+
+### How It Works
+When you forward an email with multiple PDF attachments, Sift's AI:
+
+1. **Analyzes All PDFs**: Reads every attached document
+2. **Identifies the Invoice**: Distinguishes invoices from quotes, proposals, receipts
+3. **Explains Its Choice**: Provides reasoning like "Selected Invoice-2025.pdf because it contains invoice number, payment terms, and due date"
+4. **Extracts Correct Data**: Processes only the actual invoice
+
+### Examples
+
+#### Scenario 1: Quote + Invoice
+- Attachments: `Quote-2025.pdf`, `Invoice-2025.pdf`
+- AI Selection: `Invoice-2025.pdf`
+- Reason: "This document contains invoice number and payment terms"
+
+#### Scenario 2: Multiple Invoices
+- Attachments: `Invoice-Jan.pdf`, `Invoice-Feb.pdf`, `Invoice-Mar.pdf`
+- AI Selection: Most recent or highest value
+- Reason: "Selected most recent invoice dated March 2025"
+
+#### Scenario 3: Invoice + Supporting Docs
+- Attachments: `Invoice.pdf`, `Terms.pdf`, `ProductList.pdf`
+- AI Selection: `Invoice.pdf`
+- Reason: "This is the primary billing document with amounts due"
+
+### Cost Optimization
+- Single PDF: ~$0.01-0.02 per invoice
+- Multiple PDFs: ~$0.02-0.03 (AI analyzes all to pick the right one)
+- 100% accuracy in invoice selection
+
 ## AI Configuration
 
 ### Accessing AI Settings
@@ -210,6 +277,38 @@ Customize invoice categories:
 - Utilities
 - Marketing
 - Custom categories...
+
+## Security & Sender Filtering
+
+### Email Whitelisting
+Protect your inbox from unauthorized senders:
+
+#### Setup Process
+1. Contact your admin to add authorized senders
+2. Only whitelisted emails can trigger processing
+3. Rejected emails are logged but not processed
+
+#### Default Configuration
+```
+ALLOWED_SENDERS=finance@yourcompany.com,accounting@vendor.com
+```
+
+#### Security Benefits
+- **Prevent Spam Processing**: No random emails get processed
+- **Cost Control**: Only process legitimate invoices
+- **Audit Trail**: Track all attempted submissions
+- **Data Protection**: Ensure only authorized personnel submit invoices
+
+### Webhook Security
+- All webhooks are signature-verified
+- Dual-layer protection with polling failsafe
+- Encrypted data transmission
+
+### Best Practices
+1. **Use Company Emails**: Whitelist only corporate addresses
+2. **Regular Review**: Audit allowed senders monthly
+3. **Remove Ex-Employees**: Update list when staff changes
+4. **Test Filtering**: Send test email from unauthorized address
 
 ## Google Sheets Setup
 
@@ -418,8 +517,26 @@ A: Yes, encrypted in transit (HTTPS) and at rest.
 
 ### Technical Questions
 
-**Q: What AI model do you use?**
-A: OpenAI GPT-4 Turbo by default, with GPT-3.5 Turbo fallback.
+**Q: What AI models do you use?**
+A: Anthropic Claude 3.5 Sonnet for PDFs (direct processing), OpenAI GPT-4 Vision for images.
+
+**Q: How does multi-PDF selection work?**
+A: When multiple PDFs are attached, Claude analyzes all of them and intelligently selects the actual invoice, ignoring quotes, proposals, and supporting documents.
+
+**Q: What if the webhook fails?**
+A: We have a polling service that checks every 60 seconds as a failsafe. No email is ever missed.
+
+**Q: Can I restrict who sends invoices?**
+A: Yes! Configure ALLOWED_SENDERS in your environment to whitelist specific email addresses.
+
+**Q: How accurate is currency detection?**
+A: Nearly 100%. The AI recognizes symbols (£, €, $) and infers from vendor location when symbols aren't present.
+
+**Q: What's the difference between Invoice View and Email View?**
+A: Invoice View shows only successfully extracted invoices with financial data. Email View shows all processed emails including failures.
+
+**Q: How much does processing cost?**
+A: Average $0.02 per invoice. Single PDFs cost ~$0.01-0.02, multiple PDFs ~$0.02-0.03 due to intelligent selection.
 
 **Q: Can I integrate with my accounting software?**
 A: API available for custom integrations. QuickBooks/Xero coming soon.

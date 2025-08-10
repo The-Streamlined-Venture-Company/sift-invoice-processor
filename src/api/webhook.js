@@ -16,6 +16,7 @@ router.post('/agentmail',
   async (req, res) => {
     try {
       console.log('📧 AgentMail webhook received');
+      console.log('Body:', JSON.stringify(req.body).substring(0, 200));
       
       // Handle AgentMail webhook format
       const event = req.body.event;
@@ -25,6 +26,27 @@ router.post('/agentmail',
         return res.json({ success: true, message: 'Event ignored' });
       }
       
+      // Check if sender is allowed
+      const senderEmail = data.from?.[0]?.email || data.from || '';
+      const allowedSenders = process.env.ALLOWED_SENDERS 
+        ? process.env.ALLOWED_SENDERS.split(',').map(s => s.trim().toLowerCase())
+        : [];
+      
+      if (allowedSenders.length > 0) {
+        const senderNormalized = senderEmail.toLowerCase();
+        if (!allowedSenders.includes(senderNormalized)) {
+          console.log(`🚫 Rejected email from unauthorized sender: ${senderEmail}`);
+          console.log(`   Allowed senders: ${allowedSenders.join(', ')}`);
+          return res.json({ 
+            success: true, 
+            message: 'Email rejected - sender not authorized',
+            rejected: true,
+            reason: 'sender_not_allowed'
+          });
+        }
+        console.log(`✅ Email from authorized sender: ${senderEmail}`);
+      }
+      
       // Extract inbox from the message
       const toEmail = data.to?.[0]?.email || data.inbox_id || 'siftmail@agentmail.to';
       const agentmailInbox = toEmail?.includes('@agentmail.to') 
@@ -32,7 +54,21 @@ router.post('/agentmail',
         : toEmail;
       
       // Process the message with attachment fetching
+      console.log(`📎 Fetching attachments for thread: ${data.thread_id || data.id}`);
+      console.log(`   Attachments in webhook:`, data.attachments?.length || 0);
+      
       const emailData = await processAgentMailMessage(data, agentmailInbox);
+      
+      console.log(`📊 Email data prepared:`);
+      console.log(`   Subject: ${emailData.subject}`);
+      console.log(`   Attachments fetched: ${emailData.attachments?.length || 0}`);
+      console.log(`   PDF count: ${emailData.attachments?.filter(a => a.mimetype === 'application/pdf').length || 0}`);
+      
+      if (emailData.attachments?.length > 0) {
+        emailData.attachments.forEach((att, i) => {
+          console.log(`   ${i+1}. ${att.filename} (${att.mimetype}, ${att.buffer?.length || 0} bytes)`);
+        });
+      }
       
       console.log(`Processing email for inbox: ${agentmailInbox}`);
       
@@ -158,5 +194,89 @@ router.post('/agentmail/test',
     }
   }
 );
+
+// Manual reprocess endpoint
+router.post('/reprocess', async (req, res) => {
+  try {
+    const { emailId, messageId } = req.body;
+    
+    if (!emailId) {
+      return res.status(400).json({ 
+        success: false, 
+        message: 'Email ID is required' 
+      });
+    }
+    
+    console.log(`🔄 Manual reprocess requested for email: ${emailId}`);
+    
+    // Get the email from database
+    const { data: email, error } = await supabase
+      .from('processed_emails')
+      .select('*')
+      .eq('id', emailId)
+      .single();
+      
+    if (error || !email) {
+      return res.status(404).json({ 
+        success: false, 
+        message: 'Email not found' 
+      });
+    }
+    
+    // Get client info
+    const { data: client } = await supabase
+      .from('clients')
+      .select('*')
+      .eq('id', email.client_id)
+      .single();
+      
+    if (!client) {
+      return res.status(404).json({ 
+        success: false, 
+        message: 'Client not found' 
+      });
+    }
+    
+    // Update status to processing
+    await supabase
+      .from('processed_emails')
+      .update({ 
+        processing_status: 'processing',
+        error_message: null 
+      })
+      .eq('id', emailId);
+    
+    // Process asynchronously
+    setTimeout(async () => {
+      try {
+        await processEmailAsync(
+          emailId,
+          {
+            subject: email.email_subject,
+            from: email.from_email,
+            text: email.raw_content
+          },
+          client
+        );
+        console.log(`✅ Reprocessing complete for: ${emailId}`);
+      } catch (err) {
+        console.error(`❌ Reprocessing failed for ${emailId}:`, err);
+      }
+    }, 100);
+    
+    res.json({ 
+      success: true, 
+      message: 'Reprocessing initiated',
+      emailId 
+    });
+    
+  } catch (error) {
+    console.error('Error in reprocess endpoint:', error);
+    res.status(500).json({ 
+      success: false, 
+      message: error.message 
+    });
+  }
+});
 
 export default router;

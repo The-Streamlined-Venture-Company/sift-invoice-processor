@@ -58,15 +58,26 @@ export const processAgentMailMessage = async (message, inboxId) => {
   
   // Check if message has attachments
   if (message.attachments && message.attachments.length > 0) {
-    console.log(`Processing ${message.attachments.length} attachments`);
+    console.log(`📎 Processing ${message.attachments.length} attachments from webhook`);
     
     for (const attachment of message.attachments) {
       try {
+        // CRITICAL FIX: Use 'id' or 'attachment_id' field (webhook sends 'id')
+        const attachmentId = attachment.id || attachment.attachment_id;
+        
+        if (!attachmentId) {
+          console.error('❌ No attachment ID found for:', attachment.filename);
+          console.error('   Attachment object:', JSON.stringify(attachment));
+          continue;
+        }
+        
+        console.log(`   Fetching ${attachment.filename} (ID: ${attachmentId})...`);
+        
         // Fetch the actual attachment data
         const attachmentData = await fetchAttachment(
           fullInboxId,
           message.thread_id || message.id,
-          attachment.attachment_id
+          attachmentId
         );
         
         processedAttachments.push({
@@ -74,13 +85,19 @@ export const processAgentMailMessage = async (message, inboxId) => {
           mimetype: attachment.content_type || attachmentData.contentType,
           size: attachment.size || attachmentData.size,
           buffer: attachmentData.buffer,
-          attachment_id: attachment.attachment_id
+          attachment_id: attachmentId
         });
         
-        console.log(`✅ Fetched attachment: ${attachment.filename} (${attachment.content_type})`);
+        console.log(`   ✅ Fetched: ${attachment.filename} (${attachmentData.size} bytes)`);
       } catch (error) {
-        console.error(`Failed to fetch attachment ${attachment.attachment_id}:`, error);
+        console.error(`   ❌ Failed to fetch attachment ${attachment.filename}:`, error.message);
+        // Don't silently fail - this is critical!
+        console.error(`   Full error:`, error);
       }
+    }
+    
+    if (processedAttachments.length === 0 && message.attachments.length > 0) {
+      console.error('⚠️ WARNING: Had attachments but failed to fetch any!');
     }
   }
   

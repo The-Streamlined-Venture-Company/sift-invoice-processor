@@ -25,6 +25,7 @@ function Layout({ children }) {
     { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
     { name: 'AI Config', href: '/ai-config', icon: Brain },
     { name: 'Sheets', href: '/sheet-config', icon: FileSpreadsheet },
+    { name: 'Settings', href: '/settings', icon: Settings },
   ]
 
   const isActive = (path) => location.pathname === path

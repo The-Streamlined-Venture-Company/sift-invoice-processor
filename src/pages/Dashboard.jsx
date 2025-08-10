@@ -13,9 +13,12 @@ import {
   Mail,
   FileText,
   DollarSign,
-  Loader2
+  Loader2,
+  ToggleLeft,
+  ToggleRight
 } from 'lucide-react'
 import { format } from 'date-fns'
+import InvoiceList from '../components/InvoiceList'
 
 function Dashboard() {
   const [emails, setEmails] = useState([])
@@ -30,6 +33,7 @@ function Dashboard() {
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
   const [client, setClient] = useState(null)
+  const [viewMode, setViewMode] = useState('invoices') // 'invoices' or 'emails'
   const navigate = useNavigate()
 
   // Fetch emails from API
@@ -171,8 +175,54 @@ function Dashboard() {
       </header>
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {/* Stats Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+        {/* View Toggle */}
+        <div className="flex items-center justify-between mb-6">
+          <div className="flex items-center space-x-4">
+            <button
+              onClick={() => setViewMode('invoices')}
+              className={`flex items-center px-4 py-2 rounded-lg font-medium transition-colors ${
+                viewMode === 'invoices'
+                  ? 'bg-indigo-600 text-white'
+                  : 'bg-white text-gray-700 border border-gray-300 hover:bg-gray-50'
+              }`}
+            >
+              <FileText className="w-4 h-4 mr-2" />
+              Invoices View
+            </button>
+            <button
+              onClick={() => setViewMode('emails')}
+              className={`flex items-center px-4 py-2 rounded-lg font-medium transition-colors ${
+                viewMode === 'emails'
+                  ? 'bg-indigo-600 text-white'
+                  : 'bg-white text-gray-700 border border-gray-300 hover:bg-gray-50'
+              }`}
+            >
+              <Mail className="w-4 h-4 mr-2" />
+              Emails View
+            </button>
+          </div>
+          <div className="flex items-center space-x-2 text-sm text-gray-500">
+            {viewMode === 'invoices' ? (
+              <>
+                <FileText className="w-4 h-4" />
+                <span>Invoice-centric view shows extracted invoice data</span>
+              </>
+            ) : (
+              <>
+                <Mail className="w-4 h-4" />
+                <span>Email-centric view shows all processed emails</span>
+              </>
+            )}
+          </div>
+        </div>
+
+        {/* Conditional Content */}
+        {viewMode === 'invoices' ? (
+          <InvoiceList />
+        ) : (
+          <>
+            {/* Stats Grid - Only show in email view */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
           <div className="bg-white rounded-lg p-6 border border-gray-200">
             <div className="flex items-center justify-between mb-4">
               <FileText className="w-10 h-10 text-gray-900" />
@@ -321,6 +371,8 @@ function Dashboard() {
             </div>
           </div>
         </div>
+          </>
+        )}
       </main>
     </div>
   )
