@@ -40,20 +40,29 @@ function Logs() {
       
       if (response.emails) {
         // Sort by created_at descending (newest first)
-        const sortedEmails = response.emails.sort((a, b) => 
-          new Date(b.created_at) - new Date(a.created_at)
-        )
+        const sortedEmails = response.emails
+          .filter(email => email && email.created_at) // Filter out emails without timestamps
+          .sort((a, b) => {
+            try {
+              return new Date(b.created_at) - new Date(a.created_at)
+            } catch (err) {
+              return 0 // Keep original order if date parsing fails
+            }
+          })
         setEmails(sortedEmails)
         
         // Generate logs from email processing stages
         const generatedLogs = []
         sortedEmails.forEach(email => {
+          // Skip if no valid timestamp
+          if (!email.created_at) return
+          
           // Email received log
           generatedLogs.push({
             id: `${email.id}-received`,
             timestamp: email.created_at,
             type: 'email_received',
-            message: `Email received: ${email.email_subject}`,
+            message: `Email received: ${email.email_subject || 'No subject'}`,
             details: {
               from: email.email_from,
               subject: email.email_subject,
@@ -344,7 +353,7 @@ function Logs() {
                               </span>
                             </div>
                             <p className="text-sm text-gray-500 mt-1">
-                              From: {email.email_from} • {format(new Date(email.created_at), 'MMM d, HH:mm:ss')}
+                              From: {email.email_from} • {email.created_at ? format(new Date(email.created_at), 'MMM d, HH:mm:ss') : 'Unknown time'}
                             </p>
                           </div>
                         </div>
@@ -381,7 +390,7 @@ function Logs() {
                                     </div>
                                   )}
                                   <p className="text-xs text-gray-400 mt-1">
-                                    {format(new Date(log.timestamp), 'HH:mm:ss.SSS')}
+                                    {log.timestamp ? format(new Date(log.timestamp), 'HH:mm:ss.SSS') : 'Unknown time'}
                                   </p>
                                 </div>
                                 <div className="flex-shrink-0">
@@ -458,7 +467,7 @@ function Logs() {
                     <div className="flex-1">
                       <p className="text-sm text-gray-900">{log.message}</p>
                       <p className="text-xs text-gray-500 mt-1">
-                        {format(new Date(log.timestamp), 'MMM d, yyyy HH:mm:ss')}
+                        {log.timestamp ? format(new Date(log.timestamp), 'MMM d, yyyy HH:mm:ss') : 'Unknown time'}
                       </p>
                     </div>
                     <div className="flex-shrink-0">
