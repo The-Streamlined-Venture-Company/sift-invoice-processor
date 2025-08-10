@@ -11,6 +11,7 @@ import authRoutes from './src/api/auth.js';
 import emailRoutes from './src/api/emails.js';
 import invoiceRoutes from './src/api/invoices.js';
 import settingsRoutes from './src/api/settings.js';
+import logsRoutes from './src/api/logs.js';
 
 dotenv.config();
 
@@ -51,6 +52,7 @@ app.use('/api/clients', limiter, clientRoutes);
 app.use('/api/emails', emailRoutes); // No rate limit for emails endpoint during development
 app.use('/api/invoices', invoiceRoutes); // Invoice-centric API
 app.use('/api/settings', settingsRoutes); // Settings management
+app.use('/api/logs', logsRoutes); // Processing logs
 
 // Health check
 app.get('/api/health', (req, res) => {

@@ -3,6 +3,7 @@ import { extractInvoiceData } from './openaiService.js';
 import { extractInvoiceFromPDF, extractInvoiceFromMultiplePDFs } from './anthropicService.js';
 import { addToGoogleSheet } from './googleSheetsService.js';
 import { convertPDFToImages } from './pdfConverter.js';
+import { logProcessingEvent, EventTypes } from './loggingService.js';
 
 export const processIncomingEmail = async (emailData, agentmailInbox) => {
   try {
@@ -29,6 +30,18 @@ export const processIncomingEmail = async (emailData, agentmailInbox) => {
       .single();
 
     if (emailError) throw emailError;
+    
+    // Log email received
+    await logProcessingEvent(
+      emailRecord.id, 
+      EventTypes.EMAIL_RECEIVED,
+      `Email received from ${emailData.from}`,
+      { 
+        subject: emailData.subject,
+        attachments: emailData.attachments?.length || 0,
+        inbox: agentmailInbox
+      }
+    );
 
     processEmailAsync(emailRecord.id, emailData, client);
 
@@ -41,6 +54,13 @@ export const processIncomingEmail = async (emailData, agentmailInbox) => {
 
 const processEmailAsync = async (emailId, emailData, client) => {
   try {
+    // Log processing started
+    await logProcessingEvent(
+      emailId,
+      EventTypes.PROCESSING_STARTED,
+      'Processing started',
+      { subject: emailData.subject }
+    );
     let documentText = '';
     let documentImages = [];
     let pdfAttachments = [];
@@ -79,6 +99,12 @@ const processEmailAsync = async (emailId, emailData, client) => {
           // Store PDF for direct Anthropic processing
           pdfAttachments.push(attachment);
           console.log(`📄 PDF queued for Anthropic: ${attachment.filename}`);
+          await logProcessingEvent(
+            emailId,
+            EventTypes.PDF_DETECTED,
+            `PDF detected: ${attachment.filename}`,
+            { filename: attachment.filename, size: attachment.buffer?.length }
+          );
         } else {
           // Convert PDF to images for GPT-4o processing
           console.log(`Converting PDF to images: ${attachment.filename}`);
@@ -132,12 +158,24 @@ const processEmailAsync = async (emailId, emailData, client) => {
       try {
         if (pdfAttachments.length === 1) {
           // Single PDF - process it directly
+          await logProcessingEvent(
+            emailId,
+            EventTypes.AI_PROCESSING_STARTED,
+            'Processing single PDF with Anthropic',
+            { filename: pdfAttachments[0].filename }
+          );
           extractedData = await extractInvoiceFromPDF(
             pdfAttachments[0].buffer,
             enhancedAiConfig
           );
         } else {
           // Multiple PDFs - let Anthropic process ALL invoices
+          await logProcessingEvent(
+            emailId,
+            EventTypes.AI_PROCESSING_STARTED,
+            `Processing ${pdfAttachments.length} PDFs with Anthropic`,
+            { files: pdfAttachments.map(p => p.filename) }
+          );
           extractedData = await extractInvoiceFromMultiplePDFs(
             pdfAttachments,
             enhancedAiConfig
@@ -148,6 +186,18 @@ const processEmailAsync = async (emailId, emailData, client) => {
         // Check if we got multiple invoices
         if (extractedData.multiple_invoices) {
           console.log(`📄 Processing ${extractedData.invoice_count} invoices from the same email`);
+          await logProcessingEvent(
+            emailId,
+            EventTypes.MULTIPLE_INVOICES_DETECTED,
+            `Detected ${extractedData.invoice_count} invoices`,
+            { 
+              invoices: extractedData.invoices.map(i => ({ 
+                filename: i.filename, 
+                vendor: i.data.vendor,
+                invoice_number: i.data.invoice_number 
+              }))
+            }
+          );
           
           // Process each invoice separately
           for (const invoice of extractedData.invoices) {

@@ -38,6 +38,24 @@ function Logs() {
       // Fetch processed emails with their status
       const response = await api.getProcessedEmails(1, 100)
       
+      // Also fetch detailed processing logs
+      const logsResponse = await fetch('/api/logs?limit=200')
+      const logsData = await logsResponse.json()
+      
+      if (logsData.success && logsData.logs) {
+        // Use real logs instead of generated ones
+        const sortedLogs = logsData.logs
+          .filter(log => log && log.created_at)
+          .sort((a, b) => {
+            try {
+              return new Date(b.created_at) - new Date(a.created_at)
+            } catch (err) {
+              return 0
+            }
+          })
+        setLogs(sortedLogs)
+      }
+      
       if (response.emails) {
         // Sort by created_at descending (newest first)
         const sortedEmails = response.emails
@@ -51,6 +69,8 @@ function Logs() {
           })
         setEmails(sortedEmails)
         
+        // Skip generated logs - we're using real logs from the API now
+        /*
         // Generate logs from email processing stages
         const generatedLogs = []
         sortedEmails.forEach(email => {
@@ -127,6 +147,7 @@ function Logs() {
         // Sort logs by timestamp descending
         generatedLogs.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp))
         setLogs(generatedLogs)
+        */
       }
     } catch (error) {
       console.error('Error fetching logs:', error)
@@ -189,16 +210,28 @@ function Logs() {
         return <Mail className="w-5 h-5 text-blue-600" />
       case 'processing_started':
         return <Loader2 className="w-5 h-5 text-indigo-600 animate-spin" />
-      case 'ai_extraction':
+      case 'ai_processing_started':
+      case 'ai_processing_completed':
         return <Brain className="w-5 h-5 text-purple-600" />
+      case 'pdf_detected':
+      case 'attachment_fetched':
+        return <FileText className="w-5 h-5 text-blue-500" />
+      case 'multiple_invoices_detected':
+        return <FileText className="w-5 h-5 text-orange-600" />
+      case 'invoice_saved':
       case 'database_saved':
         return <Database className="w-5 h-5 text-green-600" />
+      case 'webhook_received':
       case 'webhook_sent':
         return <Send className="w-5 h-5 text-orange-600" />
       case 'processing_completed':
         return <CheckCircle className="w-5 h-5 text-green-600" />
       case 'processing_failed':
         return <XCircle className="w-5 h-5 text-red-600" />
+      case 'duplicate_detected':
+        return <AlertCircle className="w-5 h-5 text-yellow-600" />
+      case 'polling_check':
+        return <Activity className="w-5 h-5 text-gray-600" />
       default:
         return <Activity className="w-5 h-5 text-gray-600" />
     }
@@ -390,7 +423,7 @@ function Logs() {
                                     </div>
                                   )}
                                   <p className="text-xs text-gray-400 mt-1">
-                                    {log.timestamp ? format(new Date(log.timestamp), 'HH:mm:ss.SSS') : 'Unknown time'}
+                                    {log.created_at ? format(new Date(log.created_at), 'HH:mm:ss.SSS') : 'Unknown time'}
                                   </p>
                                 </div>
                                 <div className="flex-shrink-0">
@@ -467,7 +500,7 @@ function Logs() {
                     <div className="flex-1">
                       <p className="text-sm text-gray-900">{log.message}</p>
                       <p className="text-xs text-gray-500 mt-1">
-                        {log.timestamp ? format(new Date(log.timestamp), 'MMM d, yyyy HH:mm:ss') : 'Unknown time'}
+                        {log.created_at ? format(new Date(log.created_at), 'MMM d, yyyy HH:mm:ss') : 'Unknown time'}
                       </p>
                     </div>
                     <div className="flex-shrink-0">
