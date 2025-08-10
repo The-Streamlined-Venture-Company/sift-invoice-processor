@@ -292,6 +292,35 @@ Sift automatically handles ZIP files containing invoices:
 3. **Avoid Duplicates**: Don't include same invoice twice
 4. **Clean Archives**: Remove non-invoice files before zipping
 
+## Multi-Invoice Detection
+
+### Single PDF with Multiple Invoices
+Sift can automatically detect when a single PDF contains multiple invoices concatenated together:
+
+1. **Page Analysis**: AI examines each page for invoice boundaries
+2. **Invoice Splitting**: Identifies where one invoice ends and another begins
+3. **Separate Records**: Creates individual records for each invoice found
+4. **Page Tracking**: Notes which pages belong to each invoice
+
+### Detection Signals
+- Page numbering resets (e.g., "Page 1 of 2" then "Page 1 of 3")
+- Different invoice numbers on different pages
+- Multiple payment/total sections
+- Different vendor or customer information
+- Clear document boundaries (remittance slips, new headers)
+
+### Example Scenarios
+
+#### Utility Bill Bundle
+- **File**: `utilities-august-2025.pdf`
+- **Contents**: Electric bill (pages 1-2), Gas bill (pages 3-4), Water bill (page 5)
+- **Result**: 3 separate invoice records created
+
+#### Accounting System Export
+- **File**: `monthly-invoices.pdf`
+- **Contents**: 10 invoices exported from accounting software
+- **Result**: 10 individual records with page ranges noted
+
 ## Multi-PDF Intelligence
 
 ### How It Works

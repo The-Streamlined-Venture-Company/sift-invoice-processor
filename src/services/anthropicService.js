@@ -9,7 +9,31 @@ const anthropic = new Anthropic({
   apiKey: process.env.ANTHROPIC_API_KEY,
 });
 
-const INVOICE_EXTRACTION_PROMPT = `Extract structured data from this invoice. Return ONLY valid JSON:
+const INVOICE_EXTRACTION_PROMPT = `IMPORTANT: This PDF might contain MULTIPLE INVOICES concatenated together.
+Carefully analyze EACH PAGE to identify if there are multiple separate invoices.
+
+Look for signs of multiple invoices:
+- Different invoice numbers on different pages
+- Page numbering resets (e.g., "Page 1 of 2" followed later by another "Page 1 of 3")
+- Multiple final totals or payment sections
+- Different vendor names or customer accounts
+- Clear document boundaries (e.g., remittance slips, then new invoice headers)
+
+If you find MULTIPLE invoices, return this structure:
+{
+  "multiple_invoices": true,
+  "invoice_count": 2,
+  "page_ranges": [
+    {"invoice": 1, "pages": "1-2", "vendor": "Company A"},
+    {"invoice": 2, "pages": "3-4", "vendor": "Company B"}
+  ],
+  "invoices": [
+    { /* complete data for first invoice */ },
+    { /* complete data for second invoice */ }
+  ]
+}
+
+If there's only ONE invoice, extract structured data and return ONLY valid JSON:
 
 {
   "vendor": "Company Name",
@@ -71,8 +95,15 @@ BANK DETAILS EXTRACTION:
 const MULTI_PDF_EXTRACTION_PROMPT = `You are receiving multiple PDF documents. Your task is to:
 
 1. Identify ALL documents that are invoices/bills that need to be processed
-2. Extract structured invoice data from EACH invoice found
-3. Ignore supporting documents, quotes, proposals, or other non-invoice attachments (like logos, banners, etc.)
+2. IMPORTANT: Each PDF might contain MULTIPLE invoices concatenated together
+3. Extract structured invoice data from EACH invoice found (including multiple per PDF)
+4. Ignore supporting documents, quotes, proposals, or other non-invoice attachments (like logos, banners, etc.)
+
+For EACH PDF, check if it contains multiple invoices by looking for:
+- Page numbering resets
+- Different invoice numbers
+- Multiple payment sections
+- Clear document boundaries
 
 Return a JSON response with this structure:
 {
@@ -371,7 +402,45 @@ export const extractInvoiceFromPDF = async (pdfBuffer, aiConfig = {}) => {
     
     const extractedData = JSON.parse(jsonMatch[0]);
     
-    // Normalize dates and ensure currency
+    // Check if multiple invoices were found in the single PDF
+    if (extractedData.multiple_invoices && extractedData.invoices) {
+      console.log(`📄 Found ${extractedData.invoice_count} invoices in single PDF`);
+      if (extractedData.page_ranges) {
+        console.log('   Page ranges:', extractedData.page_ranges);
+      }
+      
+      // Process each invoice separately
+      const processedInvoices = extractedData.invoices.map((invoiceData, index) => {
+        const normalizedData = normalizeExtractedData(invoiceData);
+        const confidenceResult = calculateConfidence(normalizedData);
+        
+        return {
+          data: normalizedData,
+          confidence: confidenceResult.score,
+          confidence_explanation: confidenceResult.explanation,
+          confidence_issues: confidenceResult.issues,
+          page_info: extractedData.page_ranges?.[index],
+          filename: `Invoice ${index + 1} of ${extractedData.invoice_count}`
+        };
+      });
+      
+      // Return multiple invoices structure similar to multi-PDF processing
+      return {
+        multiple_invoices: true,
+        invoice_count: extractedData.invoice_count,
+        invoices: processedInvoices,
+        model_used: model,
+        raw_response: responseText,
+        usage: {
+          input_tokens: inputTokens,
+          output_tokens: outputTokens,
+          total_tokens: totalTokens,
+          cost_usd: totalCost
+        }
+      };
+    }
+    
+    // Single invoice case (original logic)
     const normalizedData = normalizeExtractedData(extractedData);
     const confidenceResult = calculateConfidence(normalizedData);
     

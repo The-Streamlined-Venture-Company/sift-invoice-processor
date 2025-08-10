@@ -131,7 +131,11 @@ sift/
 
 Features:
 - Direct PDF processing (Anthropic)
-- Multi-invoice detection
+- **Multi-invoice detection in single PDFs**
+  - Page-by-page analysis
+  - Invoice boundary detection
+  - Automatic splitting and separate processing
+- Multi-document invoice selection
 - Structured data extraction
 - Custom field extraction
 - Confidence scoring
