@@ -22,14 +22,15 @@ export default function ConfigurableTable({ invoices = [] }) {
     { id: 'confidence', label: 'Confidence', visible: true, width: 'w-24' },
     { id: 'invoice_number', label: 'Number/Ref', visible: true, width: 'w-32' },
     { id: 'vendor', label: 'Payee', visible: true, sortable: true, width: 'w-48' },
-    { id: 'invoice_date', label: 'Date', visible: true, sortable: true, width: 'w-32' },
-    { id: 'project', label: 'Project', visible: true, width: 'w-40' },
-    { id: 'subtotal', label: 'Net', visible: true, width: 'w-32' },
-    { id: 'tax', label: 'VAT', visible: true, width: 'w-32' },
+    { id: 'invoice_date', label: 'Invoice Date', visible: true, sortable: true, width: 'w-32' },
+    { id: 'due_date', label: 'Due Date', visible: true, sortable: true, width: 'w-32' },
+    { id: 'processed_date', label: 'Processed Date', visible: true, sortable: true, width: 'w-36' },
     { id: 'total', label: 'Gross', visible: true, sortable: true, width: 'w-32' },
-    { id: 'account_number', label: 'Account No.', visible: true, width: 'w-32' },
-    { id: 'bank', label: 'Bank', visible: true, width: 'w-32' },
-    { id: 'due_date', label: 'Due Date', visible: false, sortable: true, width: 'w-32' },
+    { id: 'project', label: 'Project', visible: false, width: 'w-40' },
+    { id: 'subtotal', label: 'Net', visible: false, width: 'w-32' },
+    { id: 'tax', label: 'VAT', visible: false, width: 'w-32' },
+    { id: 'account_number', label: 'Account No.', visible: false, width: 'w-32' },
+    { id: 'bank', label: 'Bank', visible: false, width: 'w-32' },
     { id: 'category', label: 'Category', visible: false, width: 'w-32' },
     { id: 'payment_terms', label: 'Terms', visible: false, width: 'w-32' },
   ];
@@ -56,7 +57,7 @@ export default function ConfigurableTable({ invoices = [] }) {
   const [pendingColumns, setPendingColumns] = useState(null); // Track unsaved changes
   const [showSettings, setShowSettings] = useState(false);
   const [draggedColumn, setDraggedColumn] = useState(null);
-  const [sortBy, setSortBy] = useState('invoice_date');
+  const [sortBy, setSortBy] = useState('processed_date');
   const [sortOrder, setSortOrder] = useState('desc');
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   
@@ -154,6 +155,12 @@ export default function ConfigurableTable({ invoices = [] }) {
         comparison = dueB - dueA;
         break;
       
+      case 'processed_date':
+        const processedA = new Date(a.processed_at || a.created_at);
+        const processedB = new Date(b.processed_at || b.created_at);
+        comparison = processedB - processedA;
+        break;
+      
       case 'total':
         comparison = (b.total || 0) - (a.total || 0);
         break;
@@ -213,7 +220,7 @@ export default function ConfigurableTable({ invoices = [] }) {
     const resetColumns = [...defaultColumns, ...customFieldColumns];
     setPendingColumns(resetColumns);
     setHasUnsavedChanges(true);
-    setSortBy('invoice_date');
+    setSortBy('processed_date');
     setSortOrder('desc');
   };
 
@@ -231,7 +238,7 @@ export default function ConfigurableTable({ invoices = [] }) {
   if (!columnsLoaded) {
     return (
       <div className="flex items-center justify-center h-64">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-600"></div>
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-gray-600"></div>
       </div>
     );
   }
@@ -276,6 +283,20 @@ export default function ConfigurableTable({ invoices = [] }) {
         return (
           <div className="text-sm text-gray-900">
             {invoice.due_date ? new Date(invoice.due_date).toLocaleDateString('en-GB') : '-'}
+          </div>
+        );
+      
+      case 'processed_date':
+        return (
+          <div className="text-sm text-gray-900">
+            {invoice.processed_at || invoice.created_at ? 
+              new Date(invoice.processed_at || invoice.created_at).toLocaleString('en-GB', {
+                day: '2-digit',
+                month: 'short',
+                year: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit'
+              }) : '-'}
           </div>
         );
       
@@ -393,7 +414,7 @@ export default function ConfigurableTable({ invoices = [] }) {
                       type="checkbox"
                       checked={col.visible}
                       onChange={() => toggleColumnVisibility(col.id)}
-                      className="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
+                      className="rounded border-gray-300 text-gray-600 focus:ring-gray-500"
                     />
                     <span className="text-sm text-gray-700">{col.label}</span>
                   </label>
@@ -417,7 +438,7 @@ export default function ConfigurableTable({ invoices = [] }) {
                   </button>
                   <button
                     onClick={savePreferences}
-                    className="px-4 py-1 text-sm bg-indigo-600 text-white hover:bg-indigo-700 rounded-md transition-colors"
+                    className="px-4 py-1 text-sm bg-teal-600 text-white hover:bg-teal-700 rounded-md transition-colors"
                   >
                     Save Changes
                   </button>

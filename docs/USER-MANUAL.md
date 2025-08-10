@@ -15,21 +15,69 @@
 12. [Troubleshooting](#troubleshooting)
 13. [FAQ](#faq)
 
+## Running the System
+
+### Starting All Services
+The system requires three components to run:
+
+#### 1. Backend Server (Terminal 1)
+```bash
+node server.js
+# Runs on http://localhost:3001
+# Handles webhook processing and API
+```
+
+#### 2. Frontend Dashboard (Terminal 2)
+```bash
+npm run dev
+# Runs on http://localhost:5177
+# Access the dashboard here
+```
+
+#### 3. Email Monitor (Terminal 3)
+```bash
+node scripts/smart-email-monitor.js
+# Polls AgentMail every 30 seconds
+# Sends webhooks to backend
+```
+
+### Verification
+- Check server logs: `/tmp/server.log`
+- Check monitor logs: `/tmp/monitor.log`
+- Dashboard should show real-time updates
+
+### Resetting the System
+To start fresh with no data:
+```bash
+node scripts/complete-reset.js
+```
+This will:
+- Stop all running processes
+- Clear database records
+- Delete AgentMail emails
+- Clear log files
+
 ## Getting Started
 
 ### What is Sift?
 Sift is an AI-powered service that automatically:
-- Receives your forwarded invoice emails
-- Extracts key data using AI (vendor, amount, date, etc.)
-- Adds the data to your Google Sheets
-- Provides a dashboard to monitor and manage everything
+- Receives your forwarded invoice emails at `siftmail@agentmail.to`
+- Processes PDF attachments using advanced AI (Anthropic Claude or OpenAI)
+- Intelligently identifies which PDFs are actual invoices
+- Extracts key data (vendor, amount, dates, custom fields)
+- Stores data in a database with full audit trail
+- Optionally exports to Google Sheets
+- Provides a real-time dashboard to monitor everything
+
+### Current System Status
+⚠️ **Note**: AgentMail webhook integration is pending. The system uses a polling monitor that checks for new emails every 30 seconds.
 
 ### Quick Start
-1. **Sign Up**: Create your account at [sift.is](https://sift.is)
-2. **Get Your Email**: Note your unique inbox (e.g., `sift-123@agentmail.to`)
-3. **Forward Invoices**: Set up email forwarding to your Sift inbox
-4. **Connect Sheets**: Link your Google Sheets account
-5. **Watch It Work**: See invoices processed automatically!
+1. **System is Pre-configured**: Using shared inbox `siftmail@agentmail.to`
+2. **Forward Invoices**: Send invoice emails to this address
+3. **Monitor Processing**: View at http://localhost:5177
+4. **AI Processing**: Automatic extraction with 95%+ accuracy
+5. **Multi-Invoice Support**: Handles multiple PDFs intelligently
 
 ## Account Setup
 
@@ -226,29 +274,30 @@ When you forward an email with multiple PDF attachments, Sift's AI:
 
 ## AI Configuration
 
-### Accessing AI Settings
-1. Click "AI Config" in navigation
-2. Adjust settings as needed
-3. Click "Save Changes"
+### Current AI Setup
+The system uses a dual-AI approach for maximum accuracy and reliability:
 
-### Configuration Options
+#### Primary: Anthropic Claude 3.5 Sonnet
+- **Direct PDF Processing**: No text extraction needed
+- **Multi-Document Intelligence**: Analyzes all PDFs to identify invoices
+- **Accuracy**: 95-100% confidence typical
+- **Cost**: $0.01-0.10 per email depending on attachments
+- **Token Usage**: Tracked and displayed per processing
 
-#### Model Selection
-- **GPT-4 Turbo** (Default)
-  - Best accuracy
-  - Handles complex invoices
-  - Higher cost per extraction
-  
-- **GPT-3.5 Turbo**
-  - Faster processing
-  - Good for simple invoices
-  - Lower cost
+#### Fallback: OpenAI GPT-4/GPT-3.5
+- **When Used**: If Anthropic credits are exhausted
+- **Limitation**: Requires PDF-to-text conversion
+- **Accuracy**: Lower than Anthropic
+- **Cost**: Similar pricing structure
+
+### Switching AI Providers
+Set environment variable:
+```
+USE_ANTHROPIC_FOR_PDFS=false  # Use OpenAI instead
+```
 
 #### Temperature Setting
-Controls AI creativity/randomness:
-- **0.0**: Most consistent (recommended)
-- **0.3**: Default balance
-- **1.0**: More creative (not recommended)
+Currently set to 0.1 for maximum consistency
 
 #### Confidence Threshold
 Minimum confidence for auto-export:
@@ -457,30 +506,36 @@ Generate API keys for programmatic access:
 
 ### Common Issues
 
-#### "Invalid credentials" on login
-- Check email and password
-- Ensure account is verified
-- Try password reset
-
 #### Emails not appearing in dashboard
-- Verify forwarding address is correct
-- Check spam/filters in Sift inbox
-- Ensure webhook is registered
+- **Check monitor is running**: Should see "Checking for new emails" in monitor log
+- **Verify sender is authorized**: Only `zee@thevinylfactory.com` currently whitelisted
+- **Email may take up to 30 seconds**: Due to polling interval
+- **Check server is running**: Must be on port 3001
 
-#### "Extraction failed" errors
-- Check if invoice is readable (not scanned poorly)
-- Ensure PDF isn't password protected
-- Try different file format
+#### Dashboard widgets showing incorrect counts (RESOLVED)
+- **Previously**: Statistics showed 0 for all counts
+- **Fixed**: Updated to handle nested data structure
+- **Status**: ✅ Resolved - widgets now show correct statistics
 
-#### Google Sheets not updating
-- Verify sheet is shared with service account
-- Check Sheet Config settings
-- Ensure confidence threshold is met
+#### "Your credit balance is too low" error
+- **Cause**: Anthropic credits exhausted
+- **Solution**: Set `USE_ANTHROPIC_FOR_PDFS=false` in `.env`
+- **Note**: OpenAI fallback has lower accuracy
+
+#### Multiple processing of same email
+- **Cause**: Monitor cache resets on restart
+- **Solution**: Avoid restarting monitor unnecessarily
+- **Note**: Duplicate detection works within session
+
+#### Server connection errors
+- **Ensure port 3001 is free**: `lsof -i :3001`
+- **Kill existing process**: `pkill -f "server.js"`
+- **Restart server**: `node server.js`
 
 #### Low confidence scores
-- Invoice may be non-standard format
-- Try adjusting AI temperature
-- Add custom extraction rules
+- **With Anthropic**: Rare, usually 95-100%
+- **With OpenAI**: More common due to text extraction
+- **Solution**: Ensure Anthropic is enabled
 
 ### Getting Help
 
@@ -524,10 +579,16 @@ A: Anthropic Claude 3.5 Sonnet for PDFs (direct processing), OpenAI GPT-4 Vision
 A: When multiple PDFs are attached, Claude analyzes all of them and intelligently selects the actual invoice, ignoring quotes, proposals, and supporting documents.
 
 **Q: What if the webhook fails?**
-A: We have a polling service that checks every 60 seconds as a failsafe. No email is ever missed.
+A: Currently using a polling monitor that checks every 30 seconds. AgentMail's webhook API is not yet functional - we're awaiting their fix.
 
 **Q: Can I restrict who sends invoices?**
-A: Yes! Configure ALLOWED_SENDERS in your environment to whitelist specific email addresses.
+A: Yes! Currently only `zee@thevinylfactory.com` is authorized. Additional senders can be added in the database client configuration.
+
+**Q: Why does processing take up to 30 seconds?**
+A: The monitor polls AgentMail every 30 seconds. Once AgentMail fixes their webhook API, processing will be instant.
+
+**Q: What's the difference between Anthropic and OpenAI processing?**
+A: Anthropic can read PDFs directly with 95-100% accuracy. OpenAI requires text extraction and has lower accuracy. Always use Anthropic when possible.
 
 **Q: How accurate is currency detection?**
 A: Nearly 100%. The AI recognizes symbols (£, €, $) and infers from vendor location when symbols aren't present.

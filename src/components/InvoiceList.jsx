@@ -47,7 +47,7 @@ export default function InvoiceList() {
   if (loading) {
     return (
       <div className="flex items-center justify-center h-64">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-600"></div>
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-gray-900"></div>
       </div>
     );
   }
@@ -57,30 +57,30 @@ export default function InvoiceList() {
       {/* Statistics Cards */}
       {stats && (
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-          <div className="bg-white rounded-lg shadow p-6">
+          <div className="bg-gradient-to-br from-blue-50 to-white rounded-lg shadow p-6 border border-blue-100">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm text-gray-600">Total Invoices</p>
+                <p className="text-sm text-blue-700">Total Invoices</p>
                 <p className="text-2xl font-bold text-gray-900">{stats.total_invoices}</p>
               </div>
-              <FileText className="w-8 h-8 text-indigo-600" />
+              <FileText className="w-8 h-8 text-blue-500" />
             </div>
           </div>
 
-          <div className="bg-white rounded-lg shadow p-6">
+          <div className="bg-gradient-to-br from-emerald-50 to-white rounded-lg shadow p-6 border border-emerald-100">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm text-gray-600">Last 30 Days</p>
+                <p className="text-sm text-emerald-700">Last 30 Days</p>
                 <p className="text-2xl font-bold text-gray-900">{stats.recent_30_days}</p>
               </div>
-              <Calendar className="w-8 h-8 text-green-600" />
+              <Calendar className="w-8 h-8 text-emerald-500" />
             </div>
           </div>
 
-          <div className="bg-white rounded-lg shadow p-6">
+          <div className="bg-gradient-to-br from-amber-50 to-white rounded-lg shadow p-6 border border-amber-100">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm text-gray-600">Total Amount</p>
+                <p className="text-sm text-amber-700">Total Amount</p>
                 <div className="space-y-1">
                   {Object.entries(stats.by_currency).map(([currency, data]) => (
                     <p key={currency} className="text-lg font-bold text-gray-900">
@@ -89,19 +89,19 @@ export default function InvoiceList() {
                   ))}
                 </div>
               </div>
-              <DollarSign className="w-8 h-8 text-yellow-600" />
+              <DollarSign className="w-8 h-8 text-amber-500" />
             </div>
           </div>
 
-          <div className="bg-white rounded-lg shadow p-6">
+          <div className="bg-gradient-to-br from-slate-50 to-white rounded-lg shadow p-6 border border-slate-200">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm text-gray-600">Vendors</p>
+                <p className="text-sm text-slate-700">Vendors</p>
                 <p className="text-2xl font-bold text-gray-900">
                   {Object.keys(stats.by_vendor).length}
                 </p>
               </div>
-              <Building className="w-8 h-8 text-purple-600" />
+              <Building className="w-8 h-8 text-slate-500" />
             </div>
           </div>
         </div>
@@ -115,8 +115,8 @@ export default function InvoiceList() {
               onClick={() => setFilter('all')}
               className={`px-3 py-1 rounded-md text-sm font-medium ${
                 filter === 'all' 
-                  ? 'bg-indigo-600 text-white' 
-                  : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                  ? 'bg-teal-600 text-white' 
+                  : 'bg-gray-50 text-gray-600 hover:bg-gray-100'
               }`}
             >
               All Currencies
@@ -127,8 +127,8 @@ export default function InvoiceList() {
                 onClick={() => setFilter(currency)}
                 className={`px-3 py-1 rounded-md text-sm font-medium ${
                   filter === currency 
-                    ? 'bg-indigo-600 text-white' 
-                    : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                    ? 'bg-teal-600 text-white' 
+                    : 'bg-gray-50 text-gray-600 hover:bg-gray-100'
                 }`}
               >
                 {currency} ({stats.by_currency[currency].count})

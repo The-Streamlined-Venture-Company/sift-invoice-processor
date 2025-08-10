@@ -27,7 +27,16 @@ router.post('/agentmail',
       }
       
       // Check if sender is allowed
-      const senderEmail = data.from?.[0]?.email || data.from || '';
+      let senderEmail = data.from?.[0]?.email || data.from || '';
+      
+      // Extract email from format like "Name <email@domain.com>"
+      if (typeof senderEmail === 'string' && senderEmail.includes('<')) {
+        const match = senderEmail.match(/<([^>]+)>/);
+        if (match) {
+          senderEmail = match[1];
+        }
+      }
+      
       const allowedSenders = process.env.ALLOWED_SENDERS 
         ? process.env.ALLOWED_SENDERS.split(',').map(s => s.trim().toLowerCase())
         : [];
@@ -35,7 +44,7 @@ router.post('/agentmail',
       if (allowedSenders.length > 0) {
         const senderNormalized = senderEmail.toLowerCase();
         if (!allowedSenders.includes(senderNormalized)) {
-          console.log(`🚫 Rejected email from unauthorized sender: ${senderEmail}`);
+          console.log(`🚫 Rejected email from unauthorized sender: ${data.from?.[0]?.email || data.from}`);
           console.log(`   Allowed senders: ${allowedSenders.join(', ')}`);
           return res.json({ 
             success: true, 
@@ -83,11 +92,91 @@ router.post('/agentmail',
         }
       }
       
+      // IMMEDIATELY create the "processing" entry in the database
+      // This ensures the email shows up in the Logs page right away
+      const { supabase } = await import('../utils/supabaseServer.js');
+      const { logProcessingEvent, EventTypes } = await import('../services/loggingService.js');
+      
+      // Get client info first
+      const { data: client, error: clientError } = await supabase
+        .from('clients')
+        .select('*')
+        .eq('agentmail_inbox', agentmailInbox)
+        .single();
+      
+      if (clientError || !client) {
+        console.error(`❌ Client not found for inbox: ${agentmailInbox}`);
+        return res.status(400).json({ 
+          success: false, 
+          message: 'Client not found for this inbox',
+          inbox: agentmailInbox
+        });
+      }
+      
+      // Create the initial processing record IMMEDIATELY
+      const { data: emailRecord, error: emailError } = await supabase
+        .from('processed_emails')
+        .insert({
+          client_id: client.id,
+          email_subject: data.subject || 'No subject',
+          email_from: senderEmail,
+          email_message_id: messageId,
+          processing_status: 'processing'
+        })
+        .select()
+        .single();
+      
+      if (emailError) {
+        console.error('❌ Failed to create email record:', emailError);
+        return res.status(500).json({ 
+          success: false, 
+          message: 'Failed to create email record',
+          error: emailError.message
+        });
+      }
+      
+      // Log that we received the email
+      await logProcessingEvent(
+        emailRecord.id,
+        EventTypes.EMAIL_RECEIVED,
+        `Email received from ${senderEmail}`,
+        { 
+          subject: data.subject,
+          attachments: data.attachments?.length || 0,
+          inbox: agentmailInbox
+        }
+      );
+      
+      console.log(`✅ Email record created with ID: ${emailRecord.id}`);
+      
       // Process the message with attachment fetching
       console.log(`📎 Fetching attachments for thread: ${data.thread_id || data.id}`);
       console.log(`   Attachments in webhook:`, data.attachments?.length || 0);
       
-      const emailData = await processAgentMailMessage(data, agentmailInbox);
+      let emailData;
+      try {
+        emailData = await processAgentMailMessage(data, agentmailInbox);
+      } catch (attachmentError) {
+        console.error('❌ Failed to process attachments:', attachmentError.message);
+        console.error('   Full error:', attachmentError);
+        
+        // Still try to process the email without attachments
+        console.log('⚠️ Attempting to process email without attachments...');
+        emailData = {
+          from: data.from?.[0]?.email || data.from || 'unknown@email.com',
+          to: data.to?.[0]?.email || data.to || agentmailInbox,
+          subject: data.subject || 'No subject',
+          body: data.text || data.body || '',
+          html: data.html || '',
+          attachments: [], // Empty attachments due to fetch failure
+          headers: data.headers || {},
+          messageId: data.message_id || data.id,
+          threadId: data.thread_id
+        };
+        
+        // Add error to email body so we can track it
+        emailData.body = `[ATTACHMENT FETCH ERROR: ${attachmentError.message}]\n\n${emailData.body}`;
+      }
       
       console.log(`📊 Email data prepared:`);
       console.log(`   Subject: ${emailData.subject}`);
@@ -102,7 +191,27 @@ router.post('/agentmail',
       
       console.log(`Processing email for inbox: ${agentmailInbox}`);
       
-      const result = await processIncomingEmail(emailData, agentmailInbox);
+      // Pass the existing email record ID to avoid duplicate creation
+      const result = await processIncomingEmail(emailData, agentmailInbox, emailRecord.id);
+      
+      // Verify the email was actually saved
+      if (!result || !result.id) {
+        console.error('⚠️ Email processing returned no ID - likely failed silently');
+        // Update the record to failed status
+        await supabase
+          .from('processed_emails')
+          .update({ 
+            processing_status: 'failed',
+            error_message: 'Processing failed silently - no ID returned'
+          })
+          .eq('id', emailRecord.id);
+          
+        return res.status(500).json({ 
+          success: false, 
+          error: 'Email processing failed - no ID returned',
+          message: 'Processing failed silently'
+        });
+      }
       
       res.json({ 
         success: true, 
@@ -111,9 +220,13 @@ router.post('/agentmail',
       });
     } catch (error) {
       console.error('Webhook processing error:', error);
+      console.error('Full error stack:', error.stack);
+      
+      // Return 500 status so the monitor knows it failed
       res.status(500).json({ 
         success: false, 
-        error: 'Failed to process email' 
+        error: error.message || 'Failed to process email',
+        details: error.toString()
       });
     }
   }

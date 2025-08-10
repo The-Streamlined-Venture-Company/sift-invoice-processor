@@ -5,7 +5,7 @@ import { addToGoogleSheet } from './googleSheetsService.js';
 import { convertPDFToImages } from './pdfConverter.js';
 import { logProcessingEvent, EventTypes } from './loggingService.js';
 
-export const processIncomingEmail = async (emailData, agentmailInbox) => {
+export const processIncomingEmail = async (emailData, agentmailInbox, existingEmailId = null) => {
   try {
     const { data: client, error: clientError } = await supabase
       .from('clients')
@@ -17,31 +17,51 @@ export const processIncomingEmail = async (emailData, agentmailInbox) => {
       throw new Error('Client not found for inbox: ' + agentmailInbox);
     }
 
-    const { data: emailRecord, error: emailError } = await supabase
-      .from('processed_emails')
-      .insert({
-        client_id: client.id,
-        email_subject: emailData.subject,
-        email_from: emailData.from,
-        email_message_id: emailData.messageId || emailData.message_id || null,
-        processing_status: 'processing'
-      })
-      .select()
-      .single();
-
-    if (emailError) throw emailError;
+    let emailRecord;
     
-    // Log email received
-    await logProcessingEvent(
-      emailRecord.id, 
-      EventTypes.EMAIL_RECEIVED,
-      `Email received from ${emailData.from}`,
-      { 
-        subject: emailData.subject,
-        attachments: emailData.attachments?.length || 0,
-        inbox: agentmailInbox
+    // If we already have an email record (created by webhook), use it
+    if (existingEmailId) {
+      const { data: existing, error: fetchError } = await supabase
+        .from('processed_emails')
+        .select('*')
+        .eq('id', existingEmailId)
+        .single();
+      
+      if (fetchError || !existing) {
+        throw new Error(`Email record ${existingEmailId} not found`);
       }
-    );
+      
+      emailRecord = existing;
+    } else {
+      // Create new record if none exists
+      const { data: newRecord, error: emailError } = await supabase
+        .from('processed_emails')
+        .insert({
+          client_id: client.id,
+          email_subject: emailData.subject,
+          email_from: emailData.from,
+          email_message_id: emailData.messageId || emailData.message_id || null,
+          processing_status: 'processing'
+        })
+        .select()
+        .single();
+
+      if (emailError) throw emailError;
+      
+      emailRecord = newRecord;
+      
+      // Log email received (only if creating new record)
+      await logProcessingEvent(
+        emailRecord.id, 
+        EventTypes.EMAIL_RECEIVED,
+        `Email received from ${emailData.from}`,
+        { 
+          subject: emailData.subject,
+          attachments: emailData.attachments?.length || 0,
+          inbox: agentmailInbox
+        }
+      );
+    }
 
     processEmailAsync(emailRecord.id, emailData, client);
 
@@ -200,7 +220,8 @@ const processEmailAsync = async (emailId, emailData, client) => {
           );
           
           // Process each invoice separately
-          for (const invoice of extractedData.invoices) {
+          for (let invoiceIndex = 0; invoiceIndex < extractedData.invoices.length; invoiceIndex++) {
+            const invoice = extractedData.invoices[invoiceIndex];
             console.log(`   Processing invoice: ${invoice.filename}`);
             
             // Create a separate record for each invoice
@@ -211,7 +232,7 @@ const processEmailAsync = async (emailId, emailData, client) => {
                 client_id: client.id,
                 email_subject: `${emailData.subject} - ${invoice.filename}`,
                 email_from: emailData.from,
-                email_message_id: `${emailData.messageId || emailData.message_id || ''}_${index}`,
+                email_message_id: `${emailData.messageId || emailData.message_id || ''}_${invoiceIndex}`,
                 email_body: emailData.body || '',
                 attachments: [{
                   filename: invoice.filename,

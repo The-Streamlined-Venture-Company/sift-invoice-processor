@@ -310,10 +310,25 @@ export const extractInvoiceFromPDF = async (pdfBuffer, aiConfig = {}) => {
     const {
       model = 'claude-3-5-sonnet-20241022',
       temperature = 0.3,
-      customPrompt = null
+      customPrompt = null,
+      custom_fields = []
     } = aiConfig || {};
 
-    const prompt = customPrompt || INVOICE_EXTRACTION_PROMPT;
+    let prompt = customPrompt || INVOICE_EXTRACTION_PROMPT;
+    
+    // Add custom fields to the prompt (same as in extractInvoiceData)
+    if (custom_fields.length > 0) {
+      const enabledFields = custom_fields.filter(f => f.enabled);
+      if (enabledFields.length > 0) {
+        prompt += `\n\nCUSTOM FIELDS TO EXTRACT (in addition to standard fields):\n`;
+        enabledFields.forEach(field => {
+          const fieldKey = field.name.toLowerCase().replace(/\s+/g, '_');
+          const required = field.required ? ' (REQUIRED)' : '';
+          prompt += `- "${fieldKey}"${required}: ${field.description || field.name}\n`;
+        });
+        prompt += `\nInclude these custom fields in your JSON response alongside the standard fields.`;
+      }
+    }
     
     console.log('Processing PDF with Anthropic:', model);
     

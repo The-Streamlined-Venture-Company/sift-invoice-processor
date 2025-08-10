@@ -15,7 +15,10 @@ export const fetchAttachment = async (inboxId, threadId, attachmentId) => {
     const fullInboxId = inboxId.includes('@') ? inboxId : `${inboxId}@agentmail.to`;
     const url = `${AGENTMAIL_API_BASE}/inboxes/${fullInboxId}/threads/${threadId}/attachments/${attachmentId}`;
     
-    console.log(`Fetching attachment: ${attachmentId} from thread: ${threadId}`);
+    console.log(`Fetching attachment from URL: ${url}`);
+    console.log(`  Inbox: ${fullInboxId}`);
+    console.log(`  Thread: ${threadId}`);
+    console.log(`  Attachment: ${attachmentId}`);
     
     // Note: The API returns a 302 redirect to the actual file
     // node-fetch follows redirects by default
@@ -23,26 +26,43 @@ export const fetchAttachment = async (inboxId, threadId, attachmentId) => {
       headers: {
         'Authorization': `Bearer ${AGENTMAIL_API_KEY}`
       },
-      redirect: 'follow' // Explicitly follow redirects
+      redirect: 'follow', // Explicitly follow redirects
+      follow: 20 // Maximum number of redirects to follow
     });
     
+    console.log(`  Response status: ${response.status}`);
+    console.log(`  Response URL: ${response.url}`);
+    
     if (!response.ok) {
-      throw new Error(`Failed to fetch attachment: ${response.status}`);
+      // Try to get error details
+      let errorDetails = '';
+      try {
+        const text = await response.text();
+        errorDetails = text.substring(0, 500);
+      } catch (e) {
+        errorDetails = 'Could not read response body';
+      }
+      
+      console.error(`  Response headers:`, Object.fromEntries(response.headers.entries()));
+      console.error(`  Response body: ${errorDetails}`);
+      
+      throw new Error(`Failed to fetch attachment: ${response.status} - ${errorDetails}`);
     }
     
     // Get the attachment as a buffer
-    const buffer = await response.buffer();
+    const buffer = await response.arrayBuffer(); // Use arrayBuffer() instead of deprecated buffer()
     const contentType = response.headers.get('content-type') || 'application/octet-stream';
     
-    console.log(`✅ Downloaded attachment: ${buffer.length} bytes, type: ${contentType}`);
+    console.log(`✅ Downloaded attachment: ${buffer.byteLength} bytes, type: ${contentType}`);
     
     return {
-      buffer,
+      buffer: Buffer.from(buffer), // Convert ArrayBuffer to Buffer
       contentType,
-      size: buffer.length
+      size: buffer.byteLength
     };
   } catch (error) {
-    console.error('Error fetching attachment:', error);
+    console.error('Error fetching attachment:', error.message);
+    console.error('Full error:', error);
     throw error;
   }
 };
@@ -59,19 +79,25 @@ export const processAgentMailMessage = async (message, inboxId) => {
   // Check if message has attachments
   if (message.attachments && message.attachments.length > 0) {
     console.log(`📎 Processing ${message.attachments.length} attachments from webhook`);
+    console.log(`   Message ID: ${message.id || message.message_id}`);
+    console.log(`   Thread ID: ${message.thread_id}`);
     
-    for (const attachment of message.attachments) {
+    for (let i = 0; i < message.attachments.length; i++) {
+      const attachment = message.attachments[i];
+      console.log(`\n   Attachment ${i + 1}/${message.attachments.length}:`);
+      console.log(`   Raw attachment data:`, JSON.stringify(attachment, null, 2));
+      
       try {
-        // CRITICAL FIX: Use 'id' or 'attachment_id' field (webhook sends 'id')
-        const attachmentId = attachment.id || attachment.attachment_id;
+        // CRITICAL FIX: Use 'attachment_id' field (AgentMail uses attachment_id)
+        const attachmentId = attachment.attachment_id || attachment.id;
         
         if (!attachmentId) {
-          console.error('❌ No attachment ID found for:', attachment.filename);
-          console.error('   Attachment object:', JSON.stringify(attachment));
+          console.error('❌ No attachment ID found for:', attachment.filename || 'unknown');
+          console.error('   Full attachment object:', JSON.stringify(attachment, null, 2));
           continue;
         }
         
-        console.log(`   Fetching ${attachment.filename} (ID: ${attachmentId})...`);
+        console.log(`   Fetching ${attachment.filename || 'unknown'} (ID: ${attachmentId})...`);
         
         // Fetch the actual attachment data
         const attachmentData = await fetchAttachment(

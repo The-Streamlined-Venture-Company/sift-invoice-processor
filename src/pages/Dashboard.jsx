@@ -15,7 +15,8 @@ import {
   DollarSign,
   Loader2,
   ToggleLeft,
-  ToggleRight
+  ToggleRight,
+  Info
 } from 'lucide-react'
 import { format } from 'date-fns'
 import InvoiceList from '../components/InvoiceList'
@@ -184,8 +185,8 @@ function Dashboard() {
               onClick={() => setViewMode('invoices')}
               className={`flex items-center px-4 py-2 rounded-lg font-medium transition-colors ${
                 viewMode === 'invoices'
-                  ? 'bg-indigo-600 text-white'
-                  : 'bg-white text-gray-700 border border-gray-300 hover:bg-gray-50'
+                  ? 'bg-teal-600 text-white'
+                  : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'
               }`}
             >
               <FileText className="w-4 h-4 mr-2" />
@@ -195,8 +196,8 @@ function Dashboard() {
               onClick={() => setViewMode('emails')}
               className={`flex items-center px-4 py-2 rounded-lg font-medium transition-colors ${
                 viewMode === 'emails'
-                  ? 'bg-indigo-600 text-white'
-                  : 'bg-white text-gray-700 border border-gray-300 hover:bg-gray-50'
+                  ? 'bg-teal-600 text-white'
+                  : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'
               }`}
             >
               <Mail className="w-4 h-4 mr-2" />
@@ -225,25 +226,25 @@ function Dashboard() {
           <>
             {/* Stats Grid - Only show in email view */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-          <div className="bg-white rounded-lg p-6 border border-gray-200">
+          <div className="bg-gradient-to-br from-slate-50 to-white rounded-lg p-6 border border-slate-200">
             <div className="flex items-center justify-between mb-4">
-              <FileText className="w-10 h-10 text-gray-900" />
+              <FileText className="w-10 h-10 text-slate-600" />
               <span className="text-2xl font-bold text-gray-900">{stats.total}</span>
             </div>
-            <p className="text-sm text-gray-600">Total Processed</p>
+            <p className="text-sm text-slate-600">Total Processed</p>
           </div>
           
-          <div className="bg-white rounded-lg p-6 border border-gray-200">
+          <div className="bg-gradient-to-br from-blue-50 to-white rounded-lg p-6 border border-blue-100">
             <div className="flex items-center justify-between mb-4">
               <Clock className="w-10 h-10 text-blue-500" />
               <span className="text-2xl font-bold text-gray-900">{stats.processing}</span>
             </div>
-            <p className="text-sm text-gray-600">Processing</p>
+            <p className="text-sm text-blue-700">Processing</p>
           </div>
           
-          <div className="bg-white rounded-lg p-6 border border-gray-200">
+          <div className="bg-gradient-to-br from-emerald-50 to-white rounded-lg p-6 border border-emerald-100">
             <div className="flex items-center justify-between mb-4">
-              <DollarSign className="w-10 h-10 text-green-500" />
+              <DollarSign className="w-10 h-10 text-emerald-500" />
               <div className="text-right">
                 {stats.currencyTotals && Object.keys(stats.currencyTotals).length > 0 ? (
                   Object.entries(stats.currencyTotals).map(([currency, total]) => (
@@ -256,15 +257,15 @@ function Dashboard() {
                 )}
               </div>
             </div>
-            <p className="text-sm text-gray-600">Total Amount</p>
+            <p className="text-sm text-emerald-700">Total Amount</p>
           </div>
           
-          <div className="bg-white rounded-lg p-6 border border-gray-200">
+          <div className="bg-gradient-to-br from-amber-50 to-white rounded-lg p-6 border border-amber-100">
             <div className="flex items-center justify-between mb-4">
-              <Activity className="w-10 h-10 text-purple-500" />
+              <Activity className="w-10 h-10 text-amber-600" />
               <span className="text-2xl font-bold text-gray-900">{stats.averageConfidence}%</span>
             </div>
-            <p className="text-sm text-gray-600">Avg Confidence</p>
+            <p className="text-sm text-amber-700">Avg Confidence</p>
           </div>
         </div>
 
@@ -333,7 +334,23 @@ function Dashboard() {
                         }
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                        {email.confidence_score ? `${email.confidence_score}%` : '-'}
+                        {email.confidence_score ? (
+                          <div className="flex items-center gap-1">
+                            <span>{email.confidence_score}%</span>
+                            {email.error_message && email.confidence_score < 100 && (
+                              <div className="group relative inline-flex">
+                                <Info className="w-4 h-4 text-gray-400 cursor-help hover:text-gray-600" />
+                                <div className="absolute bottom-full left-0 mb-2 px-3 py-2 bg-gray-900 text-white text-xs rounded-lg invisible group-hover:visible transition-all duration-200 shadow-lg z-50 whitespace-normal" style={{ minWidth: '200px', maxWidth: '400px' }}>
+                                  <div className="font-semibold mb-1">Why {email.confidence_score}%?</div>
+                                  <div className="break-words">{email.error_message}</div>
+                                  <div className="absolute top-full left-4 -mt-1">
+                                    <div className="w-0 h-0 border-4 border-transparent border-t-gray-900"></div>
+                                  </div>
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        ) : '-'}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                         {format(new Date(email.created_at), 'MMM d, h:mm a')}

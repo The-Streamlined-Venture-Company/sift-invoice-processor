@@ -29,8 +29,8 @@ Transform your invoice processing workflow with AI. Forward invoices to your Sif
 ### Prerequisites
 - Node.js 18+ and npm
 - Supabase account (free tier works)
-- OpenAI API key (for image processing)
-- Anthropic API key (for PDF processing)
+- Anthropic API key (primary AI for PDF processing)
+- OpenAI API key (fallback when Anthropic credits exhausted)
 - AgentMail API key (for email reception)
 - Google Cloud account (optional, for Sheets export)
 
@@ -60,10 +60,19 @@ cp .env.example .env
 supabase db push --linked
 ```
 
-5. **Start development server**
+5. **Start all services**
 ```bash
+# Terminal 1: Backend server
+node server.js
+# Runs on http://localhost:3001
+
+# Terminal 2: Frontend
 npm run dev
-# App runs on http://localhost:5174
+# Runs on http://localhost:5177
+
+# Terminal 3: Email monitor (polls AgentMail)
+node scripts/smart-email-monitor.js
+# Checks for new emails every 30 seconds
 ```
 
 ### Quick Configuration
@@ -108,18 +117,20 @@ sift/
 
 ## 🎯 How It Works
 
-1. **Forward Invoice** → Send invoice emails to your unique Sift inbox
-2. **AI Processing** → GPT-4 extracts structured data automatically
-3. **Sheet Update** → Data appears in your Google Sheets instantly
-4. **Monitor Dashboard** → Track processing status and review extractions
+1. **Forward Invoice** → Send invoice emails to `siftmail@agentmail.to`
+2. **Monitor Polls** → Email monitor checks AgentMail every 30 seconds
+3. **AI Processing** → Claude 3.5 processes PDFs directly with 95-100% accuracy
+4. **Data Storage** → Extracted data saved to Supabase database
+5. **Dashboard Update** → Invoice appears in dashboard with statistics
+6. **Sheet Export** → Optional export to Google Sheets
 
 ## 🛠️ Technology Stack
 
 - **Frontend**: React + Vite + Tailwind CSS
 - **Backend**: Node.js + Express
 - **Database**: Supabase (PostgreSQL)
-- **AI**: OpenAI GPT-4
-- **Email**: AgentMail webhooks
+- **AI**: Anthropic Claude 3.5 (primary), OpenAI GPT-4 (fallback)
+- **Email**: AgentMail API (polling-based, webhooks pending)
 - **Sheets**: Google Sheets API
 
 ## 📦 Available Scripts
@@ -195,9 +206,10 @@ We welcome contributions! Please see [CONTRIBUTING.md](./CONTRIBUTING.md) for gu
 
 ## 🐛 Known Issues
 
-- PDF password protection not supported
-- Large attachments (>10MB) may timeout
-- Some non-standard invoice formats need manual review
+- **AgentMail Webhooks**: Currently non-functional, using polling workaround (awaiting fix)
+- **PDF password protection**: Not supported
+- **Large attachments**: Files over 10MB may timeout
+- **Non-standard formats**: Some unusual invoice layouts need manual review
 
 ## 💬 Support
 
@@ -212,9 +224,10 @@ This project is licensed under the MIT License - see [LICENSE](./LICENSE) file f
 
 ## 🙏 Acknowledgments
 
-- OpenAI for GPT-4 API
+- Anthropic for Claude 3.5 Sonnet API
+- OpenAI for GPT-4 fallback API
 - Supabase for database infrastructure
-- AgentMail for email forwarding
+- AgentMail for email forwarding service
 - The open-source community
 
 ## 🔒 Security
@@ -252,12 +265,14 @@ When emails contain multiple PDFs (quotes, supporting docs, actual invoices), Si
 
 ### Reliability Architecture
 ```
-Primary: AgentMail Webhooks (instant)
-    ↓ (if webhook fails)
-Failsafe: Polling Service (60-second intervals)
+Current: Polling Monitor (30-second intervals)
+    ↓
+Future: AgentMail Webhooks (instant) - pending their fix
     ↓
 100% Email Capture Guaranteed
 ```
+
+⚠️ **Note**: AgentMail's webhook API is documented but currently returns 404 errors. We're using polling as a reliable workaround.
 
 ### Sender Security
 Configure authorized senders in `.env`:
@@ -278,13 +293,16 @@ Average: **$0.02 per invoice** with 95-100% accuracy
 
 ## 🛠️ Advanced Configuration
 
-### Enable Polling Failsafe
+### Email Monitor Service
 ```bash
-# Start polling service (checks every 60 seconds)
-node scripts/poll-agentmail.js &
+# Start the smart email monitor (checks every 30 seconds)
+node scripts/smart-email-monitor.js
+
+# Monitor logs available at:
+tail -f /tmp/monitor.log
 
 # Or run as a system service
-pm2 start scripts/poll-agentmail.js --name sift-polling
+pm2 start scripts/smart-email-monitor.js --name sift-monitor
 ```
 
 ### Configure AI Preferences

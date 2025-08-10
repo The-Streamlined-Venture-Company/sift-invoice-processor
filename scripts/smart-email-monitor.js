@@ -79,8 +79,8 @@ async function pollForEmails() {
     const data = await response.json();
     
     if (data.messages && data.messages.length > 0) {
-      // Process only recent messages (last 15 minutes)
-      const fifteenMinutesAgo = Date.now() - 900000;
+      // Process only recent messages (last 30 minutes)
+      const thirtyMinutesAgo = Date.now() - 1800000;
       let newEmailsFound = 0;
       let alreadyProcessed = 0;
       
@@ -88,12 +88,19 @@ async function pollForEmails() {
         const messageTime = new Date(message.timestamp).getTime();
         
         // Skip old messages
-        if (messageTime < fifteenMinutesAgo) continue;
+        if (messageTime < thirtyMinutesAgo) continue;
         
-        // Skip if already processed in memory
+        // Skip if already processed in memory (but allow reprocessing for recent failures)
         if (processedMessageIds.has(message.message_id)) {
-          alreadyProcessed++;
-          continue;
+          // Check if it was actually saved to database
+          const isInDatabase = await isEmailProcessed(message.message_id);
+          if (isInDatabase) {
+            alreadyProcessed++;
+            continue;
+          }
+          // If not in database, allow reprocessing
+          console.log(`   ⚠️ Reprocessing failed email: ${message.subject}`);
+          processedMessageIds.delete(message.message_id);
         }
         
         // Check database to avoid duplicates
@@ -110,6 +117,9 @@ async function pollForEmails() {
         console.log(`   Message ID: ${message.message_id}`);
         console.log(`   Attachments: ${message.attachments?.length || 0}`);
         
+        // Log the message structure to understand what we're getting
+        console.log(`   Full message structure:`, JSON.stringify(message, null, 2).substring(0, 1000));
+        
         // Send to webhook
         const webhookData = {
           event: 'message.received',
@@ -124,6 +134,8 @@ async function pollForEmails() {
             attachments: message.attachments || []
           }
         };
+        
+        console.log(`   Webhook data being sent:`, JSON.stringify(webhookData, null, 2).substring(0, 1000));
         
         try {
           const webhookResponse = await fetch(WEBHOOK_URL, {

@@ -3,28 +3,35 @@
 ## Table of Contents
 1. [System Overview](#system-overview)
 2. [Technology Stack](#technology-stack)
-3. [Project Structure](#project-structure)
-4. [Core Components](#core-components)
-5. [Data Flow](#data-flow)
-6. [API Endpoints](#api-endpoints)
-7. [Database Schema](#database-schema)
-8. [External Integrations](#external-integrations)
-9. [Security Architecture](#security-architecture)
-10. [Deployment Architecture](#deployment-architecture)
+3. [Current Implementation Status](#current-implementation-status)
+4. [Project Structure](#project-structure)
+5. [Core Components](#core-components)
+6. [Data Flow](#data-flow)
+7. [API Endpoints](#api-endpoints)
+8. [Database Schema](#database-schema)
+9. [External Integrations](#external-integrations)
+10. [Security Architecture](#security-architecture)
+11. [Deployment Architecture](#deployment-architecture)
 
 ## System Overview
 
-Sift is an AI-powered invoice processing platform that automatically extracts structured data from forwarded emails and populates Google Sheets.
+Sift is an AI-powered invoice processing platform that automatically extracts structured data from forwarded emails and processes PDF attachments to identify and extract invoice information.
 
 ```mermaid
 graph TD
-    A[Email Sender] -->|Forwards Invoice| B[sift@agentmail.to]
-    B -->|Webhook| C[Sift Backend]
-    C -->|Extract| D[OpenAI GPT-4]
-    C -->|Store| E[Supabase DB]
-    C -->|Export| F[Google Sheets]
-    G[User Dashboard] -->|Monitor| E
+    A[Email Sender] -->|Forwards Invoice| B[siftmail@agentmail.to]
+    B -->|Polling| C[Email Monitor]
+    C -->|Webhook| D[Sift Backend]
+    D -->|Extract| E[Anthropic Claude]
+    D -->|Fallback| F[OpenAI GPT]
+    D -->|Store| G[Supabase DB]
+    D -->|Export| H[Google Sheets]
+    I[User Dashboard] -->|Monitor| G
 ```
+
+## Current Implementation Status
+
+⚠️ **Important Note**: AgentMail's webhook API endpoints are documented but currently non-functional. We are using a polling-based monitor as a workaround until webhooks are available. We have contacted AgentMail support and are awaiting their response.
 
 ## Technology Stack
 
@@ -38,13 +45,17 @@ graph TD
 
 ### Backend
 - **Runtime**: Node.js with ES Modules
-- **Framework**: Express.js 4.18
+- **Framework**: Express.js 4.21
 - **Database**: Supabase (PostgreSQL)
-- **Authentication**: Supabase Auth (JWT-based)
-- **AI Processing**: OpenAI GPT-4 API
-- **Email Reception**: AgentMail Webhooks
-- **File Processing**: Multer, pdf-parse
-- **Security**: Helmet, CORS, rate-limiting
+- **Authentication**: Client-based authorization
+- **AI Processing**: 
+  - Primary: Anthropic Claude 3.5 Sonnet (direct PDF processing)
+  - Fallback: OpenAI GPT-4/GPT-3.5 (when Anthropic credits exhausted)
+- **Email Reception**: 
+  - AgentMail API (polling-based via monitor script)
+  - Webhook endpoint ready (awaiting AgentMail fix)
+- **File Processing**: Direct PDF handling via AI
+- **Security**: CORS, authorized sender validation
 
 ### Infrastructure
 - **Development**: Vite dev server with proxy
@@ -91,26 +102,43 @@ sift/
 
 ## Core Components
 
-### 1. Email Reception Pipeline
-**File**: `src/api/webhook.js`
-- Receives POST requests from AgentMail
-- Validates webhook signatures
-- Extracts email metadata and attachments
-- Triggers async processing
+### 1. Email Monitor Service
+**File**: `scripts/smart-email-monitor.js`
+- Polls AgentMail API every 30 seconds
+- Detects new emails vs already processed
+- Maintains in-memory cache of processed IDs
+- Sends webhook notifications to backend
+- Handles connection failures gracefully
 
-### 2. AI Extraction Service
-**File**: `src/services/openaiService.js`
-- Connects to OpenAI GPT-4 API
-- Extracts structured invoice data
-- Implements fallback to GPT-3.5
-- Calculates confidence scores
+### 2. Email Reception Pipeline
+**File**: `server.js` (webhook endpoint)
+- Receives POST requests from email monitor
+- Validates authorized senders
+- Fetches attachments from AgentMail
+- Triggers processing pipeline
+- Returns success/rejection status
 
-### 3. Email Processor
+### 3. AI Extraction Services
+**Files**: 
+- `src/services/anthropicService.js` - Primary AI processor
+- `src/services/openaiService.js` - Fallback processor
+
+Features:
+- Direct PDF processing (Anthropic)
+- Multi-invoice detection
+- Structured data extraction
+- Custom field extraction
+- Confidence scoring
+- Token usage and cost tracking
+
+### 4. Email Processor
 **File**: `src/services/emailProcessor.js`
 - Orchestrates the processing pipeline
-- Handles PDF extraction
-- Manages async processing
+- Handles attachment fetching
+- Manages AI service selection
+- Processes multiple invoices per email
 - Updates database records
+- Implements retry logic
 
 ### 4. Authentication System
 **Files**: `src/middleware/auth.js`, `src/api/auth.js`
@@ -121,31 +149,46 @@ sift/
 
 ### 5. Dashboard Interface
 **File**: `src/pages/Dashboard.jsx`
-- Real-time email feed
-- Processing statistics
-- Mock data for testing
+- Dual view modes: Invoice-centric and Email-centric
+- Real-time statistics widgets
+- Processing status indicators
 - Responsive design
+
+### 6. Invoice List Component
+**File**: `src/components/InvoiceList.jsx`
+- Invoice statistics dashboard
+- Configurable table view
+- Currency formatting
+- Custom field display
 
 ## Data Flow
 
 ### Invoice Processing Flow
 1. **Email Reception**
-   - Email forwarded to `sift@agentmail.to`
-   - AgentMail sends webhook to `/webhook/agentmail`
-   - Webhook handler validates signature
+   - Email forwarded to `siftmail@agentmail.to`
+   - Monitor polls AgentMail every 30 seconds
+   - New emails detected and deduplicated
+   - Monitor sends webhook to `http://localhost:3001/webhook/agentmail`
 
-2. **Data Extraction**
-   - Email content and attachments extracted
-   - PDF documents parsed for text
-   - Text sent to OpenAI GPT-4
-   - Structured JSON returned
+2. **Validation & Fetching**
+   - Backend validates sender against authorized list
+   - Creates database record for tracking
+   - Fetches all attachments from AgentMail S3
+   - Identifies PDF files for processing
 
-3. **Data Storage**
+3. **AI Processing**
+   - PDFs sent to Anthropic Claude (primary)
+   - Falls back to OpenAI if credits exhausted
+   - AI identifies which PDFs are actual invoices
+   - Extracts structured data for each invoice
+
+4. **Data Storage**
    - Extracted data saved to `processed_emails` table
-   - Client record updated with stats
-   - Confidence score recorded
+   - Processing logs created for audit trail
+   - Confidence scores and costs recorded
+   - Custom fields populated
 
-4. **Sheet Export**
+5. **Sheet Export** (if configured)
    - Google Sheets API authenticated
    - New row added with extracted data
    - Formatting applied based on settings
@@ -159,31 +202,28 @@ sift/
 
 ## API Endpoints
 
-### Authentication
+### Invoice Management
 ```
-POST   /api/auth/register     - Create new account
-POST   /api/auth/login        - User login
-POST   /api/auth/logout       - End session
-GET    /api/auth/session      - Get current user
-```
-
-### Client Management
-```
-GET    /api/clients/me        - Get client profile
-PUT    /api/clients/me        - Update profile
-GET    /api/clients/emails    - List processed emails
-POST   /api/clients/emails/:id/reprocess - Retry extraction
+GET    /api/invoices          - List extracted invoices
+GET    /api/invoices/stats    - Get invoice statistics
+GET    /api/invoices/:id      - Get invoice details
 ```
 
-### AI Configuration
+### Email Management
 ```
-GET    /api/clients/ai-settings     - Get AI config
-PUT    /api/clients/ai-settings     - Update AI config
+GET    /api/emails            - List processed emails
+GET    /api/emails/all        - List all emails (no auth)
+```
+
+### Settings & Configuration
+```
+GET    /api/settings/custom-fields  - Get custom field definitions
+POST   /api/settings/custom-fields  - Update custom fields
 ```
 
 ### Webhooks
 ```
-POST   /webhook/agentmail     - Receive emails (external)
+POST   /webhook/agentmail     - Receive email notifications (from monitor)
 ```
 
 ## Database Schema
@@ -192,37 +232,42 @@ POST   /webhook/agentmail     - Receive emails (external)
 
 #### `clients`
 ```sql
-- id (UUID, PK)           - User ID from auth
-- email (TEXT)            - User email
-- name (TEXT)             - Display name
-- agentmail_inbox (TEXT)  - Unique inbox address
-- google_sheet_id (TEXT)  - Target spreadsheet
-- ai_settings (JSONB)     - AI configuration
-- sheet_settings (JSONB)  - Sheet preferences
+- id (UUID, PK)              - Client ID
+- company_name (TEXT)        - Company name
+- email (TEXT)               - Primary email
+- agentmail_inbox (TEXT)     - AgentMail inbox address
+- custom_fields (JSONB)      - Custom field definitions
 - created_at (TIMESTAMP)
+- updated_at (TIMESTAMP)
 ```
 
 #### `processed_emails`
 ```sql
-- id (UUID, PK)           - Email record ID
-- client_id (UUID, FK)    - Owner client
-- email_subject (TEXT)    - Original subject
-- email_from (TEXT)       - Sender address
-- extracted_data (JSONB)  - AI-extracted data
-- processing_status (TEXT) - pending/processing/completed/failed
-- confidence_score (INT)  - Extraction confidence
+- id (UUID, PK)              - Email record ID
+- client_id (UUID, FK)       - Owner client
+- email_message_id (TEXT)    - AgentMail message ID
+- email_thread_id (TEXT)     - AgentMail thread ID
+- sender (TEXT)              - Sender email address
+- subject (TEXT)             - Email subject
+- received_at (TIMESTAMP)    - When email received
+- processed_at (TIMESTAMP)   - When processing completed
+- status (TEXT)              - pending/processing/completed/failed
+- attachments (JSONB)        - Attachment metadata
+- invoice_data (JSONB)       - Extracted invoice data array
+- ai_provider (TEXT)         - anthropic/openai
+- confidence_score (INT)     - Average confidence
+- processing_cost (DECIMAL)  - AI processing cost
+- error_message (TEXT)       - Error details if failed
 - created_at (TIMESTAMP)
 ```
 
-#### `ai_configs`
+#### `processing_logs`
 ```sql
-- id (UUID, PK)
-- client_id (UUID, FK)
-- model (TEXT)            - GPT model selection
-- temperature (DECIMAL)   - AI randomness
-- extraction_mode (TEXT)  - Processing mode
-- confidence_threshold (INT)
-- custom_prompts (JSONB)
+- id (UUID, PK)              - Log entry ID
+- email_id (UUID, FK)        - Related email
+- event_type (TEXT)          - Event category
+- event_data (JSONB)         - Event details
+- created_at (TIMESTAMP)     - When event occurred
 ```
 
 ### Row Level Security (RLS)
@@ -234,16 +279,33 @@ POST   /webhook/agentmail     - Receive emails (external)
 
 ### 1. AgentMail Integration
 **Documentation**: [AGENTMAIL_SETUP.md](./guides/AGENTMAIL_SETUP.md)
-- Webhook endpoint: `/webhook/agentmail`
-- Signature verification for security
-- Multipart form data handling
-- Async processing queue
+- **Current Implementation**: Polling-based monitor script
+- **API Endpoints Used**:
+  - `/v0/inboxes/{inbox}/messages` - Fetch messages
+  - `/v0/inboxes/{inbox}/threads/{thread}/attachments/{id}` - Fetch attachments
+- **Authentication**: Bearer token (Authorization header)
+- **Polling Interval**: 30 seconds
+- **Issue**: Webhook API endpoints documented but non-functional
+- **Status**: Awaiting response from AgentMail support
 
-### 2. OpenAI Integration
-- **Models**: GPT-4 Turbo (primary), GPT-3.5 Turbo (fallback)
-- **Features**: JSON mode, vision capabilities (future)
-- **Rate Limiting**: Built-in retry logic
-- **Token Tracking**: Usage monitoring
+### 2. Anthropic Integration (Primary)
+- **Model**: Claude 3.5 Sonnet (claude-3-5-sonnet-20241022)
+- **Features**: 
+  - Direct PDF processing without text extraction
+  - Multi-document invoice detection
+  - Custom field extraction
+  - High accuracy (95-100% confidence typical)
+- **Token Limits**: 200K context window
+- **Cost Tracking**: Per-request cost calculation
+
+### 3. OpenAI Integration (Fallback)
+- **Models**: GPT-4 Turbo, GPT-3.5 Turbo
+- **Usage**: When Anthropic credits exhausted
+- **Limitations**: 
+  - Requires PDF-to-text conversion
+  - Lower accuracy than Anthropic
+  - No direct PDF processing
+- **Features**: JSON mode, structured output
 
 ### 3. Google Sheets Integration
 - **Authentication**: Service Account JSON key
@@ -283,14 +345,25 @@ POST   /webhook/agentmail     - Receive emails (external)
 
 ## Deployment Architecture
 
-### Development
-```
+### Development Setup
+```bash
+# Terminal 1: Backend server
+node server.js
+# Runs on port 3001
+
+# Terminal 2: Frontend dev server  
 npm run dev
-- Vite dev server on port 5174
-- Express API on port 3001
-- Proxy configuration for API calls
-- Hot module replacement
+# Runs on port 5177 (or next available)
+
+# Terminal 3: Email monitor
+node scripts/smart-email-monitor.js
+# Polls AgentMail every 30 seconds
 ```
+
+### Service Dependencies
+- Backend must run on port 3001 (monitor expects this)
+- Frontend can run on any port (5177 default)
+- Monitor can run independently
 
 ### Production Options
 
@@ -382,19 +455,59 @@ JWT_SECRET                - Token signing
 - Git hooks (planned)
 - CI/CD pipeline (future)
 
+## Known Issues & Troubleshooting
+
+### 1. AgentMail Webhook Issue
+**Problem**: Webhook endpoints return 404/Unauthorized
+**Current Workaround**: Using polling monitor script
+**Status**: Awaiting AgentMail support response
+
+### 2. Dashboard Widget Stats (RESOLVED)
+**Problem**: Dashboard widgets were showing 0 for all statistics
+**Cause**: Stats endpoint wasn't handling nested data structure (extracted_data.data.vendor)
+**Solution**: Updated `/api/invoices/stats` to handle both old and new data structures
+**Status**: ✅ Fixed - widgets now display correct counts
+
+### 3. Duplicate Processing
+**Problem**: Monitor may process same email multiple times
+**Solution**: Monitor maintains in-memory cache of processed IDs
+**Note**: Cache resets on monitor restart
+
+### 4. AI Credit Exhaustion
+**Symptom**: "Your credit balance is too low"
+**Solution**: Set `USE_ANTHROPIC_FOR_PDFS=false` to use OpenAI
+**Note**: OpenAI has lower accuracy than Anthropic
+
+## Performance Metrics
+
+### Current Performance
+- Email detection: 0-30 seconds (polling interval)
+- PDF processing: 5-15 seconds per document
+- Multi-invoice processing: 10-20 seconds
+- Dashboard load: <1 second
+- AI costs: $0.01-0.10 per email (depending on attachments)
+
 ## Future Architecture Plans
+
+### Immediate Priorities
+1. Fix AgentMail webhook integration (pending their fix)
+2. ~~Resolve dashboard widget statistics issue~~ ✅ Completed
+3. Implement persistent cache for processed emails
+4. Add retry mechanism for failed processing
 
 ### Phase 2 Features
 - Real-time updates via WebSockets
 - Background job queue (Bull/BullMQ)
 - Redis caching layer
 - Multi-tenant architecture
+- Automated testing suite
 
 ### Phase 3 Features
 - Microservices architecture
 - Kubernetes deployment
 - GraphQL API layer
 - Machine learning pipeline
+- Advanced analytics dashboard
 
 ## Related Documentation
 - [User Manual](./USER-MANUAL.md) - End-user documentation

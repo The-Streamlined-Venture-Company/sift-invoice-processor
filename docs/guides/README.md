@@ -7,10 +7,10 @@ This directory contains supplementary documentation for specific features and in
 ### Setup Guides
 - **[ACTIVATION_CHECKLIST.md](./ACTIVATION_CHECKLIST.md)** - Step-by-step checklist to get Sift running
 - **[AGENTMAIL_SETUP.md](./AGENTMAIL_SETUP.md)** - Detailed AgentMail email forwarding configuration
+- **[GOOGLE_SHEETS_SETUP.md](./GOOGLE_SHEETS_SETUP.md)** - Google Sheets integration setup
 
 ### Coming Soon
 - **API.md** - REST API reference documentation
-- **GOOGLE_SHEETS_SETUP.md** - Detailed Google Sheets integration
 - **DEPLOYMENT.md** - Production deployment guide
 - **WEBHOOKS.md** - Webhook integration guide
 - **TROUBLESHOOTING.md** - Common issues and solutions

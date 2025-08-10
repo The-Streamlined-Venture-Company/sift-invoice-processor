@@ -75,7 +75,7 @@ router.get('/', async (req, res) => {
           email_subject: email.email_subject,
           email_from: email.email_from,
           created_at: email.created_at,
-          error_message: email.error_message // For confidence explanation
+          error_message: email.error_message || email.extracted_data?.confidence_explanation // For confidence explanation
         };
       });
 
@@ -103,18 +103,18 @@ router.get('/stats', async (req, res) => {
 
     if (error) throw error;
 
-    const invoices = emails.filter(e => 
-      e.extracted_data && 
-      !e.extracted_data.error && 
-      e.extracted_data.vendor
-    );
+    const invoices = emails.filter(e => {
+      if (!e.extracted_data) return false;
+      if (e.extracted_data.error) return false;
+      // Handle both old and new data structures
+      const data = e.extracted_data?.data || e.extracted_data;
+      return data.vendor;
+    });
 
     // Calculate statistics
     const stats = {
       total_invoices: invoices.length,
-      total_amount: invoices.reduce((sum, inv) => 
-        sum + (parseFloat(inv.extracted_data.total) || 0), 0
-      ),
+      total_amount: 0,
       by_currency: {},
       by_vendor: {},
       by_category: {},
@@ -123,8 +123,12 @@ router.get('/stats', async (req, res) => {
 
     // Group by currency
     invoices.forEach(inv => {
-      const currency = inv.extracted_data.currency || 'USD';
-      const total = parseFloat(inv.extracted_data.total) || 0;
+      // Handle both old and new data structures
+      const data = inv.extracted_data?.data || inv.extracted_data;
+      const currency = data.currency || 'USD';
+      const total = parseFloat(data.total) || 0;
+      
+      stats.total_amount += total;
       
       if (!stats.by_currency[currency]) {
         stats.by_currency[currency] = { count: 0, total: 0 };
@@ -133,7 +137,7 @@ router.get('/stats', async (req, res) => {
       stats.by_currency[currency].total += total;
 
       // By vendor
-      const vendor = inv.extracted_data.vendor;
+      const vendor = data.vendor;
       if (vendor) {
         if (!stats.by_vendor[vendor]) {
           stats.by_vendor[vendor] = { count: 0, total: 0, currency };
@@ -143,7 +147,7 @@ router.get('/stats', async (req, res) => {
       }
 
       // By category
-      const category = inv.extracted_data.category || 'Uncategorized';
+      const category = data.category || 'Uncategorized';
       if (!stats.by_category[category]) {
         stats.by_category[category] = { count: 0, total: 0 };
       }

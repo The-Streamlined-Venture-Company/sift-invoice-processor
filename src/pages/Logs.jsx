@@ -198,7 +198,7 @@ function Logs() {
       case 'warning':
         return <AlertCircle className="w-5 h-5 text-yellow-500" />
       case 'info':
-        return <Clock className="w-5 h-5 text-blue-500" />
+        return <Clock className="w-5 h-5 text-gray-600" />
       default:
         return <Activity className="w-5 h-5 text-gray-400" />
     }
@@ -207,23 +207,23 @@ function Logs() {
   const getTypeIcon = (type) => {
     switch (type) {
       case 'email_received':
-        return <Mail className="w-5 h-5 text-blue-600" />
+        return <Mail className="w-5 h-5 text-gray-700" />
       case 'processing_started':
-        return <Loader2 className="w-5 h-5 text-indigo-600 animate-spin" />
+        return <Loader2 className="w-5 h-5 text-gray-700 animate-spin" />
       case 'ai_processing_started':
       case 'ai_processing_completed':
-        return <Brain className="w-5 h-5 text-purple-600" />
+        return <Brain className="w-5 h-5 text-gray-700" />
       case 'pdf_detected':
       case 'attachment_fetched':
-        return <FileText className="w-5 h-5 text-blue-500" />
+        return <FileText className="w-5 h-5 text-gray-600" />
       case 'multiple_invoices_detected':
-        return <FileText className="w-5 h-5 text-orange-600" />
+        return <FileText className="w-5 h-5 text-gray-700" />
       case 'invoice_saved':
       case 'database_saved':
         return <Database className="w-5 h-5 text-green-600" />
       case 'webhook_received':
       case 'webhook_sent':
-        return <Send className="w-5 h-5 text-orange-600" />
+        return <Send className="w-5 h-5 text-gray-700" />
       case 'processing_completed':
         return <CheckCircle className="w-5 h-5 text-green-600" />
       case 'processing_failed':
@@ -250,7 +250,7 @@ function Logs() {
       case 'Completed': return 'text-green-600 bg-green-50'
       case 'Failed': return 'text-red-600 bg-red-50'
       case 'Processing': return 'text-blue-600 bg-blue-50'
-      case 'Extracting': return 'text-purple-600 bg-purple-50'
+      case 'Extracting': return 'text-gray-600 bg-gray-50'
       case 'Received': return 'text-gray-600 bg-gray-50'
       default: return 'text-gray-600 bg-gray-50'
     }
@@ -263,7 +263,7 @@ function Logs() {
         <div className="px-6 py-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center space-x-3">
-              <Activity className="w-8 h-8 text-indigo-600" />
+              <Activity className="w-8 h-8 text-gray-700" />
               <h1 className="text-2xl font-bold text-gray-900">Processing Logs</h1>
             </div>
             <div className="flex items-center space-x-4">
@@ -281,7 +281,7 @@ function Logs() {
               <button
                 onClick={fetchLogs}
                 disabled={refreshing}
-                className="flex items-center px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 disabled:opacity-50"
+                className="flex items-center px-4 py-2 bg-teal-600 text-white rounded-lg hover:bg-teal-700 disabled:opacity-50"
               >
                 <RefreshCw className={`w-4 h-4 mr-2 ${refreshing ? 'animate-spin' : ''}`} />
                 Refresh
