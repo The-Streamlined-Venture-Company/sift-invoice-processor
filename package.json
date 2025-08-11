@@ -21,6 +21,7 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.24.3",
+    "@mistralai/mistralai": "^1.7.5",
     "@supabase/supabase-js": "^2.54.0",
     "adm-zip": "^0.5.16",
     "axios": "^1.6.2",
