@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mistral OCR Test Dashboard</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { 
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        h1 {
+            color: white;
+            margin-bottom: 30px;
+            text-align: center;
+            font-size: 2.5em;
+        }
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+        .stat-card {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        .stat-label {
+            color: #666;
+            font-size: 0.9em;
+            margin-bottom: 5px;
+        }
+        .stat-value {
+            font-size: 2em;
+            font-weight: bold;
+            color: #333;
+        }
+        .invoice-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
+            gap: 20px;
+        }
+        .invoice-card {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            transition: transform 0.2s;
+        }
+        .invoice-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 12px rgba(0,0,0,0.15);
+        }
+        .invoice-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: start;
+            margin-bottom: 15px;
+            padding-bottom: 15px;
+            border-bottom: 2px solid #f0f0f0;
+        }
+        .invoice-number {
+            font-size: 1.2em;
+            font-weight: bold;
+            color: #667eea;
+        }
+        .invoice-confidence {
+            background: #10b981;
+            color: white;
+            padding: 4px 8px;
+            border-radius: 20px;
+            font-size: 0.85em;
+            font-weight: bold;
+        }
+        .invoice-vendor {
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 10px;
+        }
+        .invoice-details {
+            display: grid;
+            gap: 8px;
+            font-size: 0.9em;
+            color: #666;
+        }
+        .invoice-amount {
+            font-size: 1.5em;
+            font-weight: bold;
+            color: #333;
+            margin-top: 10px;
+            text-align: right;
+        }
+        .custom-field {
+            background: #f3f4f6;
+            padding: 5px 10px;
+            border-radius: 5px;
+            margin-top: 10px;
+        }
+        .loading {
+            text-align: center;
+            color: white;
+            font-size: 1.5em;
+            margin-top: 100px;
+        }
+        .filter-bar {
+            background: white;
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            display: flex;
+            gap: 15px;
+            align-items: center;
+        }
+        input, select {
+            padding: 8px 12px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            font-size: 14px;
+        }
+        button {
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 8px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: 600;
+        }
+        button:hover {
+            background: #5a67d8;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎉 Mistral OCR Invoice Dashboard</h1>
+        
+        <div class="stats" id="stats">
+            <div class="stat-card">
+                <div class="stat-label">Total Invoices</div>
+                <div class="stat-value" id="totalInvoices">-</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Total Amount</div>
+                <div class="stat-value" id="totalAmount">-</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Avg Confidence</div>
+                <div class="stat-value" id="avgConfidence">-</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Vendors</div>
+                <div class="stat-value" id="vendorCount">-</div>
+            </div>
+        </div>
+        
+        <div class="filter-bar">
+            <input type="text" id="searchInput" placeholder="Search invoices..." style="flex: 1;">
+            <select id="vendorFilter">
+                <option value="">All Vendors</option>
+            </select>
+            <button onclick="refreshData()">🔄 Refresh</button>
+        </div>
+        
+        <div class="invoice-grid" id="invoiceGrid">
+            <div class="loading">Loading invoices...</div>
+        </div>
+    </div>
+
+    <script>
+        let allInvoices = [];
+        
+        async function fetchInvoices() {
+            try {
+                const response = await fetch('http://localhost:3001/api/invoices', {
+                    headers: {
+                        'x-client-email': 'zee@thevinylfactory.com'
+                    }
+                });
+                
+                const data = await response.json();
+                allInvoices = data.invoices || [];
+                
+                // Update stats
+                updateStats();
+                
+                // Populate vendor filter
+                populateVendorFilter();
+                
+                // Display invoices
+                displayInvoices(allInvoices);
+                
+            } catch (error) {
+                console.error('Error fetching invoices:', error);
+                document.getElementById('invoiceGrid').innerHTML = 
+                    '<div class="loading">Error loading invoices. Check console.</div>';
+            }
+        }
+        
+        function updateStats() {
+            const totalInvoices = allInvoices.length;
+            
+            // Calculate total by currency
+            const currencyTotals = {};
+            let totalConfidence = 0;
+            const vendors = new Set();
+            
+            allInvoices.forEach(inv => {
+                const currency = inv.currency || 'USD';
+                const amount = parseFloat(inv.total || 0);
+                
+                if (!currencyTotals[currency]) {
+                    currencyTotals[currency] = 0;
+                }
+                currencyTotals[currency] += amount;
+                
+                if (inv.confidence_score) {
+                    totalConfidence += inv.confidence_score;
+                }
+                
+                if (inv.vendor) {
+                    vendors.add(inv.vendor);
+                }
+            });
+            
+            // Display stats
+            document.getElementById('totalInvoices').textContent = totalInvoices;
+            
+            // Format currency totals
+            const totalAmountStr = Object.entries(currencyTotals)
+                .map(([currency, amount]) => `${currency} ${amount.toFixed(2)}`)
+                .join(' | ');
+            document.getElementById('totalAmount').textContent = totalAmountStr || '0';
+            
+            const avgConf = totalInvoices > 0 ? Math.round(totalConfidence / totalInvoices) : 0;
+            document.getElementById('avgConfidence').textContent = avgConf + '%';
+            
+            document.getElementById('vendorCount').textContent = vendors.size;
+        }
+        
+        function populateVendorFilter() {
+            const vendors = [...new Set(allInvoices.map(inv => inv.vendor).filter(Boolean))];
+            const select = document.getElementById('vendorFilter');
+            
+            // Clear existing options except first
+            select.innerHTML = '<option value="">All Vendors</option>';
+            
+            vendors.sort().forEach(vendor => {
+                const option = document.createElement('option');
+                option.value = vendor;
+                option.textContent = vendor;
+                select.appendChild(option);
+            });
+        }
+        
+        function displayInvoices(invoices) {
+            const grid = document.getElementById('invoiceGrid');
+            
+            if (invoices.length === 0) {
+                grid.innerHTML = '<div class="loading">No invoices found</div>';
+                return;
+            }
+            
+            grid.innerHTML = invoices.map(inv => {
+                const customFields = inv.extracted_data?.data?.custom_fields || {};
+                const hasCustomFields = Object.keys(customFields).length > 0;
+                
+                return `
+                    <div class="invoice-card">
+                        <div class="invoice-header">
+                            <div class="invoice-number">#${inv.invoice_number || 'N/A'}</div>
+                            <div class="invoice-confidence">${inv.confidence_score || 0}%</div>
+                        </div>
+                        <div class="invoice-vendor">${inv.vendor || 'Unknown Vendor'}</div>
+                        <div class="invoice-details">
+                            <div>📅 Date: ${inv.invoice_date || 'N/A'}</div>
+                            <div>📅 Due: ${inv.due_date || 'N/A'}</div>
+                            <div>💳 Payment: ${inv.payment_terms || 'N/A'}</div>
+                        </div>
+                        ${hasCustomFields ? `
+                            <div class="custom-field">
+                                ${Object.entries(customFields).map(([key, value]) => 
+                                    `<div><strong>${key}:</strong> ${value}</div>`
+                                ).join('')}
+                            </div>
+                        ` : ''}
+                        <div class="invoice-amount">
+                            ${inv.currency || ''}${inv.total || 0}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+        
+        function filterInvoices() {
+            const searchTerm = document.getElementById('searchInput').value.toLowerCase();
+            const vendorFilter = document.getElementById('vendorFilter').value;
+            
+            let filtered = allInvoices;
+            
+            if (searchTerm) {
+                filtered = filtered.filter(inv => 
+                    (inv.invoice_number && inv.invoice_number.toLowerCase().includes(searchTerm)) ||
+                    (inv.vendor && inv.vendor.toLowerCase().includes(searchTerm)) ||
+                    (inv.email_subject && inv.email_subject.toLowerCase().includes(searchTerm))
+                );
+            }
+            
+            if (vendorFilter) {
+                filtered = filtered.filter(inv => inv.vendor === vendorFilter);
+            }
+            
+            displayInvoices(filtered);
+        }
+        
+        function refreshData() {
+            document.getElementById('invoiceGrid').innerHTML = '<div class="loading">Refreshing...</div>';
+            fetchInvoices();
+        }
+        
+        // Set up event listeners
+        document.getElementById('searchInput').addEventListener('input', filterInvoices);
+        document.getElementById('vendorFilter').addEventListener('change', filterInvoices);
+        
+        // Load data on page load
+        fetchInvoices();
+        
+        // Auto-refresh every 30 seconds
+        setInterval(fetchInvoices, 30000);
+    </script>
+</body>
+</html>

@@ -194,6 +194,49 @@ Features:
 
 ## Data Flow
 
+### Invoice Receipt Scenarios
+
+The system is designed to handle invoices in all common formats:
+
+1. **Single PDF with One Invoice** (Most Common)
+   - Standard email with single PDF attachment
+   - Direct extraction and processing
+   - One invoice record created
+
+2. **Single PDF with Multiple Invoices** (Long Documents)
+   - Concatenated invoices in one PDF (e.g., monthly statements)
+   - Mistral OCR detects page boundaries and invoice changes
+   - Creates separate records for each detected invoice
+
+3. **Email with Multiple PDF Attachments**
+   - Multiple separate PDF files in one email
+   - Each PDF processed independently
+   - Parallel processing for efficiency
+   - All invoices linked to same email record
+
+4. **ZIP Archive with Multiple Files**
+   - Automatic extraction of ZIP contents
+   - Processes all PDFs and images found
+   - Handles nested folders within ZIPs
+   - Filters out non-invoice files automatically
+
+5. **Email with Mixed File Types**
+   - Combination of PDFs, images, and other documents
+   - Intelligent filtering to process only invoice-containing files
+   - Skips contracts, readme files, etc.
+   - Supports JPG/PNG receipt images
+
+### Unified Processing Pipeline
+
+All scenarios use the same core processing utilities (`src/utils/invoiceProcessor.js`):
+- `normalizeInvoiceData()` - Standardizes field names and formats
+- `createInvoiceRecord()` - Creates consistent database records
+- `processMultipleInvoices()` - Handles batch processing
+- `isValidInvoice()` - Validates extracted data
+- `createInvoiceSummary()` - Generates statistics
+
+This ensures that improvements to invoice extraction benefit all scenarios equally.
+
 ### Invoice Processing Flow
 1. **Email Reception**
    - Email forwarded to `siftmail@agentmail.to`

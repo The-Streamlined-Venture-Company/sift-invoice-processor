@@ -5,6 +5,13 @@ import { addToGoogleSheet } from './googleSheetsService.js';
 // Removed convertPDFToImages - only using Mistral OCR
 import { logProcessingEvent, EventTypes } from './loggingService.js';
 import { extractInvoiceFiles, isZipFile, getZipInfo } from '../utils/zipHandler.js';
+import { 
+  normalizeInvoiceData, 
+  createInvoiceRecord, 
+  processMultipleInvoices,
+  isValidInvoice,
+  createInvoiceSummary 
+} from '../utils/invoiceProcessor.js';
 
 export const processIncomingEmail = async (emailData, agentmailInbox, existingEmailId = null) => {
   try {
@@ -287,51 +294,24 @@ const processEmailAsync = async (emailId, emailData, client) => {
             if (ocrResult.invoices.length === 1) {
               // Single invoice - normalize field names
               const invoice = ocrResult.invoices[0];
+              const normalized = normalizeInvoiceData(invoice);
               extractedData = {
-                data: {
-                  ...invoice,
-                  vendor: invoice.vendor || invoice.vendor_name,
-                  total: invoice.total || invoice.total_amount,
-                  invoice_date: invoice.invoice_date,
-                  invoice_number: invoice.invoice_number,
-                  account_number: (invoice.bank_account_number && invoice.bank_account_number !== 'NOTFOUND' && invoice.bank_account_number !== '-' ? invoice.bank_account_number : (invoice.account_number && invoice.account_number !== 'NOTFOUND' && invoice.account_number !== '-' ? invoice.account_number : null)),
-                  bank: (invoice.bank_name && invoice.bank_name !== 'NOTFOUND' && invoice.bank_name !== '-' ? invoice.bank_name : (invoice.bank && invoice.bank !== 'NOTFOUND' && invoice.bank !== '-' ? invoice.bank : null)),
-                  sort_code: invoice.sort_code || null,
-                  swift_code: invoice.swift_code || null,
-                  customer_reference: invoice.customer_reference || null,
-                  country: invoice.country || null,
-                  description: invoice.description || null,
-                  customer_name: invoice.customer_name || null,
-                  customer_address: invoice.customer_address || null
-                },
+                data: normalized,
                 confidence: invoice.confidence || 95,
                 confidence_explanation: invoice.confidence_explanation || 'Extracted with Sift AI Premium',
                 model: 'mistral-ocr-latest',
                 method: 'ocr'
               };
             } else {
-              // Multiple invoices detected
+              // Multiple invoices detected in single PDF
+              const processedInvoices = processMultipleInvoices(
+                ocrResult.invoices, 
+                pdfAttachments[0].filename
+              );
               extractedData = {
                 multiple_invoices: true,
-                invoice_count: ocrResult.invoices.length,
-                invoices: ocrResult.invoices.map(inv => ({
-                  filename: `Invoice_${inv.invoice_number || 'Unknown'}`,
-                  data: {
-                    ...inv,
-                    vendor: inv.vendor || inv.vendor_name,
-                    total: inv.total || inv.total_amount,
-                    account_number: (inv.bank_account_number !== 'NOTFOUND' ? inv.bank_account_number : (inv.account_number !== 'NOTFOUND' ? inv.account_number : null)),
-                    bank: inv.bank_name !== 'NOTFOUND' ? inv.bank_name : (inv.bank !== 'NOTFOUND' ? inv.bank : null),
-                    sort_code: inv.sort_code || null,
-                    swift_code: inv.swift_code || null,
-                    country: inv.country || null,
-                    description: inv.description || null,
-                    customer_name: inv.customer_name || null,
-                    customer_address: inv.customer_address || null
-                  },
-                  confidence: inv.confidence || 95,
-                  confidence_explanation: inv.confidence_explanation || 'Extracted with Sift AI Premium'
-                }))
+                invoice_count: processedInvoices.length,
+                invoices: processedInvoices
               };
             }
           } else {
@@ -368,25 +348,12 @@ const processEmailAsync = async (emailId, emailData, client) => {
             );
             
             if (ocrResult.success && ocrResult.invoices) {
-              ocrResult.invoices.forEach(inv => {
-                allInvoices.push({
-                  filename: pdf.filename,
-                  data: {
-                    ...inv,
-                    vendor: inv.vendor || inv.vendor_name,
-                    total: inv.total || inv.total_amount,
-                    account_number: (inv.bank_account_number !== 'NOTFOUND' ? inv.bank_account_number : (inv.account_number !== 'NOTFOUND' ? inv.account_number : null)),
-                    bank: inv.bank_name !== 'NOTFOUND' ? inv.bank_name : (inv.bank !== 'NOTFOUND' ? inv.bank : null),
-                    sort_code: inv.sort_code || null,
-                    swift_code: inv.swift_code || null,
-                    country: inv.country || null,
-                    description: inv.description || null,
-                    customer_name: inv.customer_name || null,
-                    customer_address: inv.customer_address || null
-                  },
-                  confidence: inv.confidence || 95,
-                  confidence_explanation: inv.confidence_explanation || 'Extracted with Sift AI Premium'
-                });
+              // Use unified processing for consistency
+              const processedFromPdf = processMultipleInvoices(
+                ocrResult.invoices,
+                pdf.filename
+              );
+              allInvoices.push(...processedFromPdf);
               });
               
               // Accumulate usage stats
@@ -600,10 +567,7 @@ const processEmailAsync = async (emailId, emailData, client) => {
     }
     
     // CRITICAL: Only mark as completed if we have valid invoice data
-    const hasValidInvoiceData = extractedData.data && 
-                                (extractedData.data.vendor || extractedData.data.vendor_name) && 
-                                (extractedData.data.total || extractedData.data.total_amount) &&
-                                extractedData.confidence >= 50; // Minimum 50% confidence
+    const hasValidInvoiceData = isValidInvoice(extractedData);
     
     if (!hasValidInvoiceData) {
       console.error('❌ Invalid invoice data extracted:', {
@@ -646,21 +610,20 @@ const processEmailAsync = async (emailId, emailData, client) => {
         processing_status: 'completed',
         confidence_score: extractedData.confidence,
         confidence_explanation: extractedData.confidence < 100 ? extractedData.confidence_explanation : null,
-        // Extract top-level fields from the data
-        vendor: extractedData.data?.vendor || extractedData.data?.vendor_name,
-        total: extractedData.data?.total || extractedData.data?.total_amount,
+        // Extract top-level fields from the normalized data
+        vendor: extractedData.data?.vendor,
+        total: extractedData.data?.total,
         currency: extractedData.data?.currency,
         invoice_number: extractedData.data?.invoice_number,
         invoice_date: extractedData.data?.invoice_date,
-        // Check both main fields and custom_fields for these values
-        account_number: (extractedData.data?.bank_account_number !== 'NOTFOUND' ? extractedData.data?.bank_account_number : (extractedData.data?.account_number !== 'NOTFOUND' ? extractedData.data?.account_number : null)) || extractedData.data?.custom_fields?.account_number || null,
-        bank: (extractedData.data?.bank_name !== 'NOTFOUND' ? extractedData.data?.bank_name : (extractedData.data?.bank !== 'NOTFOUND' ? extractedData.data?.bank : null)) || extractedData.data?.custom_fields?.bank || null,
-        sort_code: extractedData.data?.sort_code || extractedData.data?.custom_fields?.sort_code || null,
-        swift_code: extractedData.data?.swift_code || extractedData.data?.custom_fields?.swift_code || null,
-        country: extractedData.data?.country || extractedData.data?.custom_fields?.country || null,
-        description: extractedData.data?.description || extractedData.data?.custom_fields?.description || null,
-        customer_name: extractedData.data?.customer_name || extractedData.data?.custom_fields?.customer_name || null,
-        customer_address: extractedData.data?.customer_address || extractedData.data?.custom_fields?.customer_address || null
+        account_number: extractedData.data?.account_number,
+        bank: extractedData.data?.bank,
+        sort_code: extractedData.data?.sort_code,
+        swift_code: extractedData.data?.swift_code,
+        country: extractedData.data?.country,
+        description: extractedData.data?.description,
+        customer_name: extractedData.data?.customer_name,
+        customer_address: extractedData.data?.customer_address
       })
       .eq('id', emailId);
 

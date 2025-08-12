@@ -242,6 +242,41 @@ At the top of your dashboard, you can switch between two views:
 - ✅ **Email body text** (plain invoices)
 - ✅ **HTML emails** (formatted invoices)
 
+### Common Invoice Receipt Scenarios
+
+Sift handles all the ways you typically receive invoices:
+
+#### 1. Single Invoice per Email (Most Common)
+- **Example**: Monthly utility bill, single vendor invoice
+- **Processing**: Direct extraction, one record created
+- **Time**: 5-10 seconds
+
+#### 2. Multiple Invoices in One PDF
+- **Example**: Consolidated monthly statement with 20+ invoices
+- **Processing**: AI detects invoice boundaries and splits automatically
+- **Result**: Separate record for each invoice found
+- **Time**: 10-30 seconds depending on document length
+
+#### 3. Multiple PDF Attachments
+- **Example**: Accountant forwards 5 different vendor invoices
+- **Processing**: Each PDF processed in parallel
+- **Result**: All invoices linked to original email
+- **Time**: 10-20 seconds for all
+
+#### 4. ZIP Archive of Invoices
+- **Example**: Month-end invoice bundle from bookkeeper
+- **Processing**: Automatic extraction and processing of all contents
+- **Supports**: Nested folders, mixed file types
+- **Filters**: Ignores non-invoice files (contracts, readme, etc.)
+- **Time**: 15-45 seconds depending on size
+
+#### 5. Mixed Attachments
+- **Example**: Email with invoice PDF, receipt image, and contract document
+- **Processing**: Intelligent filtering processes only invoice-containing files
+- **Supported**: PDFs, JPG/PNG images
+- **Ignored**: DOCX, TXT, non-invoice files
+- **Time**: 10-20 seconds
+
 ### Processing Stages
 
 1. **Received** 
