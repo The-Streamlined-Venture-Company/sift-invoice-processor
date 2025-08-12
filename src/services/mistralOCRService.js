@@ -279,7 +279,8 @@ For EACH invoice found, extract:
 - Invoice date (REQUIRED - in YYYY-MM-DD format, look for "Date", "Invoice Date", "Bill Date")
 - Due date (in YYYY-MM-DD format)
 - Vendor/supplier name and address
-- Customer name and address
+- Customer name (IMPORTANT - the company or person being billed, look for "Bill To", "Invoice To", "Customer", "Client")
+- Customer address (full address of the customer)
 - Currency (GBP, USD, EUR, AED, etc.)
 - Line items with descriptions and amounts
 - Subtotal, tax amount, tax rate
@@ -322,8 +323,8 @@ Return ONLY a valid JSON object (no markdown, no explanation) in this format:
       "total_amount": number,
       "payment_terms": "string or null",
       "po_number": "string or null",
-      "bank_account_number": "vendor's BANK ACCOUNT NUMBER for wire transfers - 8 digits (REQUIRED - never null, use 'NOTFOUND' if truly not present)",
-      "bank_name": "bank name from payment details (REQUIRED - never null, use 'NOTFOUND' if truly not present)",
+      "bank_account_number": "vendor's BANK ACCOUNT NUMBER for wire transfers - 8 digits (REQUIRED - never null, use '-' if truly not present)",
+      "bank_name": "bank name from payment details (REQUIRED - never null, use '-' if truly not present)",
       "sort_code": "bank sort code if present (format: XX-XX-XX or XXXXXX), null if not found",
       "swift_code": "SWIFT/BIC code if present, null if not found",
       "customer_reference": "customer's account/reference number with vendor, null if not found",
@@ -345,13 +346,13 @@ CRITICAL INSTRUCTIONS:
    - Often near sort code (XX-XX-XX format) and bank name
    - Check sections labeled: "Payment Details", "Banking Details", "Bank Details", "Remittance", "How to Pay", "Payment Instructions"
    - May be at the bottom of the invoice or on a separate remittance slip
-   - If truly not found anywhere after checking ALL pages, use "NOTFOUND" (never null or empty)
+   - If truly not found anywhere after checking ALL pages, use "-" (never null or empty)
 3. For bank_name: This is CRITICAL - search for:
    - Bank names in payment instructions (Barclays, HSBC, Lloyds, etc.)
    - Look for "Bank:", "Payment to:", "Remit to:" sections
    - Check for IBAN/SWIFT/BIC codes which indicate bank details
    - Extract bank name from any payment instructions
-   - If truly not found anywhere, use "NOTFOUND" (never null or empty)
+   - If truly not found anywhere, use "-" (never null or empty)
 4. For sort_code and swift_code:
    - Sort code: Usually 6 digits like "40-47-84" or "404784" near bank details
    - SWIFT/BIC: Usually 8-11 characters like "HBUKGB4B" or "BARCGB22"

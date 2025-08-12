@@ -26,11 +26,13 @@ export default function ConfigurableTable({ invoices = [] }) {
     { id: 'due_date', label: 'Due Date', visible: true, sortable: true, width: 'w-32' },
     { id: 'processed_date', label: 'Processed Date', visible: true, sortable: true, width: 'w-36' },
     { id: 'total', label: 'Gross', visible: true, sortable: true, width: 'w-32' },
-    { id: 'project', label: 'Project', visible: false, width: 'w-40' },
+    { id: 'description', label: 'Description', visible: false, width: 'w-40' },
     { id: 'subtotal', label: 'Net', visible: false, width: 'w-32' },
     { id: 'tax', label: 'VAT', visible: false, width: 'w-32' },
-    { id: 'account_number', label: 'Account No.', visible: false, width: 'w-32' },
-    { id: 'bank', label: 'Bank', visible: false, width: 'w-32' },
+    { id: 'account_number', label: 'Account No.', visible: true, width: 'w-32' },
+    { id: 'bank', label: 'Bank', visible: true, width: 'w-32' },
+    { id: 'customer_name', label: 'Customer', visible: true, width: 'w-40' },
+    { id: 'customer_address', label: 'Customer Address', visible: false, width: 'w-48' },
     { id: 'category', label: 'Category', visible: false, width: 'w-32' },
     { id: 'payment_terms', label: 'Terms', visible: false, width: 'w-32' },
   ];
@@ -251,12 +253,16 @@ export default function ConfigurableTable({ invoices = [] }) {
             <span className={`text-sm font-medium ${getConfidenceColor(invoice.confidence_score)}`}>
               {invoice.confidence_score}%
             </span>
-            {invoice.error_message && invoice.confidence_score < 100 && (
+            {(invoice.confidence_explanation || invoice.error_message) && invoice.confidence_score < 100 && (
               <div className="group relative inline-flex">
                 <Info className="w-4 h-4 text-gray-400 cursor-help hover:text-gray-600" />
                 <div className="absolute bottom-full left-0 mb-2 px-3 py-2 bg-gray-900 text-white text-xs rounded-lg invisible group-hover:visible transition-all duration-200 shadow-lg z-50 whitespace-normal" style={{ minWidth: '200px', maxWidth: '400px' }}>
-                  <div className="font-semibold mb-1">Why {invoice.confidence_score}%?</div>
-                  <div className="break-words">{invoice.error_message}</div>
+                  <div className="font-semibold mb-1">
+                    {invoice.error_message ? 'Error Details' : `Why ${invoice.confidence_score}%?`}
+                  </div>
+                  <div className="break-words">
+                    {invoice.confidence_explanation || invoice.error_message}
+                  </div>
                   <div className="absolute top-full left-4 -mt-1">
                     <div className="w-0 h-0 border-4 border-transparent border-t-gray-900"></div>
                   </div>
@@ -300,8 +306,8 @@ export default function ConfigurableTable({ invoices = [] }) {
           </div>
         );
       
-      case 'project':
-        return <div className="text-sm text-gray-900">{invoice.project || invoice.description || '-'}</div>;
+      case 'description':
+        return <div className="text-sm text-gray-900">{invoice.description || '-'}</div>;
       
       case 'subtotal':
         return (
@@ -328,7 +334,13 @@ export default function ConfigurableTable({ invoices = [] }) {
         return <div className="text-sm text-gray-900">{invoice.account_number || '-'}</div>;
       
       case 'bank':
-        return <div className="text-sm text-gray-900">{invoice.bank_name || invoice.sort_code || '-'}</div>;
+        return <div className="text-sm text-gray-900">{invoice.bank || '-'}</div>;
+      
+      case 'customer_name':
+        return <div className="text-sm text-gray-900">{invoice.customer_name || '-'}</div>;
+      
+      case 'customer_address':
+        return <div className="text-sm text-gray-900">{invoice.customer_address || '-'}</div>;
       
       case 'category':
         return (

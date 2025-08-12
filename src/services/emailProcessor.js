@@ -294,13 +294,15 @@ const processEmailAsync = async (emailId, emailData, client) => {
                   total: invoice.total || invoice.total_amount,
                   invoice_date: invoice.invoice_date,
                   invoice_number: invoice.invoice_number,
-                  account_number: (invoice.bank_account_number !== 'NOTFOUND' ? invoice.bank_account_number : (invoice.account_number !== 'NOTFOUND' ? invoice.account_number : null)),
-                  bank: invoice.bank_name !== 'NOTFOUND' ? invoice.bank_name : (invoice.bank !== 'NOTFOUND' ? invoice.bank : null),
+                  account_number: (invoice.bank_account_number && invoice.bank_account_number !== 'NOTFOUND' && invoice.bank_account_number !== '-' ? invoice.bank_account_number : (invoice.account_number && invoice.account_number !== 'NOTFOUND' && invoice.account_number !== '-' ? invoice.account_number : null)),
+                  bank: (invoice.bank_name && invoice.bank_name !== 'NOTFOUND' && invoice.bank_name !== '-' ? invoice.bank_name : (invoice.bank && invoice.bank !== 'NOTFOUND' && invoice.bank !== '-' ? invoice.bank : null)),
                   sort_code: invoice.sort_code || null,
                   swift_code: invoice.swift_code || null,
                   customer_reference: invoice.customer_reference || null,
                   country: invoice.country || null,
-                  description: invoice.description || null
+                  description: invoice.description || null,
+                  customer_name: invoice.customer_name || null,
+                  customer_address: invoice.customer_address || null
                 },
                 confidence: invoice.confidence || 95,
                 confidence_explanation: invoice.confidence_explanation || 'Extracted with Sift AI Premium',
@@ -323,7 +325,9 @@ const processEmailAsync = async (emailId, emailData, client) => {
                     sort_code: inv.sort_code || null,
                     swift_code: inv.swift_code || null,
                     country: inv.country || null,
-                    description: inv.description || null
+                    description: inv.description || null,
+                    customer_name: inv.customer_name || null,
+                    customer_address: inv.customer_address || null
                   },
                   confidence: inv.confidence || 95,
                   confidence_explanation: inv.confidence_explanation || 'Extracted with Sift AI Premium'
@@ -376,7 +380,9 @@ const processEmailAsync = async (emailId, emailData, client) => {
                     sort_code: inv.sort_code || null,
                     swift_code: inv.swift_code || null,
                     country: inv.country || null,
-                    description: inv.description || null
+                    description: inv.description || null,
+                    customer_name: inv.customer_name || null,
+                    customer_address: inv.customer_address || null
                   },
                   confidence: inv.confidence || 95,
                   confidence_explanation: inv.confidence_explanation || 'Extracted with Sift AI Premium'
@@ -505,7 +511,9 @@ const processEmailAsync = async (emailId, emailData, client) => {
                 sort_code: invoice.data?.sort_code || invoice.data?.custom_fields?.sort_code || null,
                 swift_code: invoice.data?.swift_code || invoice.data?.custom_fields?.swift_code || null,
                 country: invoice.data?.country || invoice.data?.custom_fields?.country || null,
-                description: invoice.data?.description || invoice.data?.custom_fields?.description || null
+                description: invoice.data?.description || invoice.data?.custom_fields?.description || null,
+                customer_name: invoice.data?.customer_name || invoice.data?.custom_fields?.customer_name || null,
+                customer_address: invoice.data?.customer_address || invoice.data?.custom_fields?.customer_address || null
               })
               .select()
               .single();
@@ -650,7 +658,9 @@ const processEmailAsync = async (emailId, emailData, client) => {
         sort_code: extractedData.data?.sort_code || extractedData.data?.custom_fields?.sort_code || null,
         swift_code: extractedData.data?.swift_code || extractedData.data?.custom_fields?.swift_code || null,
         country: extractedData.data?.country || extractedData.data?.custom_fields?.country || null,
-        description: extractedData.data?.description || extractedData.data?.custom_fields?.description || null
+        description: extractedData.data?.description || extractedData.data?.custom_fields?.description || null,
+        customer_name: extractedData.data?.customer_name || extractedData.data?.custom_fields?.customer_name || null,
+        customer_address: extractedData.data?.customer_address || extractedData.data?.custom_fields?.customer_address || null
       })
       .eq('id', emailId);
 

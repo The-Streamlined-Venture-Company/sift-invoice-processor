@@ -29,7 +29,8 @@ router.get('/', async (req, res) => {
         return (
           email.extracted_data && 
           !email.extracted_data.error &&
-          (data?.vendor || data?.total)
+          !email.extracted_data.multiple_invoices && // Skip parent records for multiple invoices
+          (data?.vendor || data?.vendor_name || data?.total || data?.total_amount)
         );
       })
       .map(email => {
@@ -42,16 +43,16 @@ router.get('/', async (req, res) => {
           client_id: email.client_id,
           client_name: email.clients?.company_name,
           
-          // Invoice details
-          vendor: data.vendor,
+          // Invoice details - handle both old and new field names
+          vendor: data.vendor || data.vendor_name,
           invoice_number: data.invoice_number,
-          invoice_date: data.date,
+          invoice_date: data.date || data.invoice_date,
           due_date: data.due_date,
           
-          // Financial
+          // Financial - handle both old and new field names
           subtotal: data.subtotal,
-          tax: data.tax,
-          total: data.total,
+          tax: data.tax || data.tax_amount,
+          total: data.total || data.total_amount,
           currency: data.currency || 'USD',
           
           // Additional
@@ -59,12 +60,14 @@ router.get('/', async (req, res) => {
           payment_terms: data.payment_terms,
           line_items: data.line_items,
           
-          // New accounting fields
-          project: data.project,
-          description: data.description,
-          account_number: data.account_number,
-          bank_name: data.bank_name,
-          sort_code: data.sort_code,
+          // New accounting fields - use top-level fields from database
+          description: email.description || data.description,
+          account_number: email.account_number || data.account_number || data.bank_account_number,
+          bank: email.bank || data.bank || data.bank_name,
+          sort_code: email.sort_code || data.sort_code,
+          swift_code: email.swift_code || data.swift_code,
+          customer_name: email.customer_name || data.customer_name,
+          customer_address: email.customer_address || data.customer_address,
           
           // Include full extracted_data for custom fields
           extracted_data: email.extracted_data,
@@ -75,7 +78,8 @@ router.get('/', async (req, res) => {
           email_subject: email.email_subject,
           email_from: email.email_from,
           created_at: email.created_at,
-          error_message: email.error_message || email.extracted_data?.confidence_explanation // For confidence explanation
+          error_message: email.error_message, // Only actual errors
+          confidence_explanation: email.confidence_explanation || email.extracted_data?.confidence_explanation // For confidence explanation
         };
       });
 
