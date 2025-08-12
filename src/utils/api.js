@@ -47,7 +47,12 @@ class ApiClient {
       body: JSON.stringify({ email, password })
     });
     
-    if (data.session?.access_token) {
+    // Handle our JWT token
+    if (data.token) {
+      this.setToken(data.token);
+    }
+    // Also handle Supabase token if present
+    else if (data.session?.access_token) {
       this.setToken(data.session.access_token);
     }
     

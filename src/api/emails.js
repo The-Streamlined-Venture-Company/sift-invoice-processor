@@ -1,19 +1,15 @@
 import express from 'express';
 import { supabase } from '../utils/supabaseServer.js';
+import { authenticateUser } from '../middleware/auth.js';
 
 const router = express.Router();
 
-// Get all emails for the test client (for now)
-router.get('/', async (req, res) => {
+// Get all emails for authenticated client
+router.get('/', authenticateUser, async (req, res) => {
   try {
-    // For now, get emails for the first client (since we only have one)
-    const { data: client } = await supabase
-      .from('clients')
-      .select('id')
-      .limit(1)
-      .single();
+    const clientId = req.clientId;
     
-    if (!client) {
+    if (!clientId) {
       return res.json({ emails: [], pagination: { total: 0 } });
     }
 
@@ -23,7 +19,7 @@ router.get('/', async (req, res) => {
     const { data: emails, error, count } = await supabase
       .from('processed_emails')
       .select('*', { count: 'exact' })
-      .eq('client_id', client.id)
+      .eq('client_id', clientId)  // SECURITY: Filter by authenticated client
       .order('created_at', { ascending: false })
       .range(offset, offset + limit - 1);
 

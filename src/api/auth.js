@@ -1,135 +1,111 @@
 import express from 'express';
+import bcrypt from 'bcryptjs';
 import { supabase } from '../utils/supabaseServer.js';
+import { generateToken } from '../middleware/auth.js';
 
 const router = express.Router();
 
+// Simple login - for now just email-based
 router.post('/login', async (req, res) => {
   try {
     const { email, password } = req.body;
-
-    const { data, error } = await supabase.auth.signInWithPassword({
-      email,
-      password
-    });
-
-    if (error) throw error;
-
-    const { data: clientData } = await supabase
+    
+    if (!email) {
+      return res.status(400).json({ error: 'Email is required' });
+    }
+    
+    // Get client by email
+    const { data: client, error } = await supabase
       .from('clients')
       .select('*')
-      .eq('email', email)
+      .eq('email', email.toLowerCase())
       .single();
-
-    res.json({
-      user: data.user,
-      session: data.session,
-      client: clientData
-    });
-  } catch (error) {
-    console.error('Login error:', error);
-    res.status(401).json({ error: 'Invalid credentials' });
-  }
-});
-
-router.post('/register', async (req, res) => {
-  try {
-    const { email, password, name, companyName } = req.body;
-
-    const { data: authData, error: authError } = await supabase.auth.signUp({
-      email,
-      password,
-      options: {
-        data: { name, companyName },
-        emailRedirectTo: 'http://localhost:5174/dashboard'
+    
+    if (error || !client) {
+      // Create new client if doesn't exist
+      const { data: newClient, error: createError } = await supabase
+        .from('clients')
+        .insert({
+          email: email.toLowerCase(),
+          company_name: email.split('@')[1] || 'Default Company'
+        })
+        .select()
+        .single();
+      
+      if (createError) {
+        return res.status(401).json({ error: 'Invalid credentials' });
+      }
+      
+      const token = generateToken(newClient);
+      return res.json({ 
+        success: true, 
+        token,
+        user: {
+          id: newClient.id,
+          email: newClient.email,
+          company_name: newClient.company_name
+        }
+      });
+    }
+    
+    // For existing client, generate token
+    const token = generateToken(client);
+    
+    res.json({ 
+      success: true, 
+      token,
+      user: {
+        id: client.id,
+        email: client.email,
+        company_name: client.company_name
       }
     });
-
-    if (authError) {
-      console.error('Supabase auth error:', authError);
-      throw authError;
-    }
-
-    const agentmailInbox = `sift-${Date.now()}`;
     
-    const { data: clientData, error: clientError } = await supabase
-      .from('clients')
-      .insert({
-        id: authData.user.id,
-        email,
-        name,
-        agentmail_inbox: agentmailInbox,
-        ai_settings: {
-          model: 'gpt-4-turbo-preview',
-          temperature: 0.3,
-          extractionMode: 'automatic'
-        },
-        sheet_settings: {
-          autoCreateSheets: true,
-          dateFormat: 'MM/DD/YYYY',
-          currency: 'USD'
-        }
-      })
-      .select()
-      .single();
-
-    if (clientError) throw clientError;
-
-    res.status(201).json({
-      user: authData.user,
-      client: clientData,
-      message: 'Registration successful. Please check your email to verify your account.'
-    });
   } catch (error) {
-    console.error('Registration error:', error);
-    // Return the actual error message from Supabase for better debugging
-    const errorMessage = error.message || error.msg || 'Registration failed';
-    res.status(400).json({ 
-      error: errorMessage,
-      details: error.status ? `Supabase error: ${error.status}` : undefined
-    });
+    console.error('Login error:', error);
+    res.status(500).json({ error: 'Login failed' });
   }
 });
 
-router.post('/logout', async (req, res) => {
+// Get current user
+router.get('/me', async (req, res) => {
   try {
-    const { error } = await supabase.auth.signOut();
-    
-    if (error) throw error;
-
-    res.json({ message: 'Logged out successfully' });
-  } catch (error) {
-    console.error('Logout error:', error);
-    res.status(500).json({ error: 'Logout failed' });
-  }
-});
-
-router.get('/session', async (req, res) => {
-  try {
+    // Get token from header
     const authHeader = req.headers.authorization;
+    const token = authHeader?.replace('Bearer ', '');
     
-    if (!authHeader) {
-      return res.status(401).json({ error: 'No authorization header' });
+    if (!token) {
+      return res.status(401).json({ error: 'Not authenticated' });
     }
-
-    const token = authHeader.replace('Bearer ', '');
     
-    const { data: { user }, error } = await supabase.auth.getUser(token);
-
-    if (error) throw error;
-
-    const { data: clientData } = await supabase
+    // Import verifyToken
+    const { verifyToken } = await import('../middleware/auth.js');
+    const decoded = verifyToken(token);
+    
+    if (!decoded) {
+      return res.status(401).json({ error: 'Invalid token' });
+    }
+    
+    // Get client from database
+    const { data: client, error } = await supabase
       .from('clients')
       .select('*')
-      .eq('id', user.id)
+      .eq('id', decoded.client_id)
       .single();
-
+    
+    if (error || !client) {
+      return res.status(401).json({ error: 'User not found' });
+    }
+    
     res.json({
-      user,
-      client: clientData
+      id: client.id,
+      email: client.email,
+      company_name: client.company_name
     });
+    
   } catch (error) {
-    console.error('Session error:', error);
-    res.status(401).json({ error: 'Invalid session' });
+    console.error('Get user error:', error);
+    res.status(500).json({ error: 'Failed to get user' });
   }
 });
 

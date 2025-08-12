@@ -54,12 +54,23 @@ export async function processWithMistralOCR(pdfBuffer, filename, options = {}) {
           });
           break; // Success, exit retry loop
         } catch (apiError) {
-          if (apiError.statusCode === 503 && retries < maxRetries) {
-            console.log(`⚠️ Service temporarily unavailable, retrying in 3 seconds... (${retries + 1}/${maxRetries})`);
-            await new Promise(resolve => setTimeout(resolve, 3000));
+          // Check for timeout errors or service unavailable
+          const isTimeout = apiError.message?.includes('timeout') || 
+                           apiError.message?.includes('Timeout') ||
+                           apiError.message?.includes('Headers Timeout') ||
+                           apiError.code === 'UND_ERR_HEADERS_TIMEOUT' ||
+                           apiError.cause?.code === 'UND_ERR_HEADERS_TIMEOUT';
+          
+          const isServiceUnavailable = apiError.statusCode === 503;
+          
+          if ((isTimeout || isServiceUnavailable) && retries < maxRetries) {
+            const errorType = isTimeout ? 'Connection timeout' : 'Service unavailable';
+            const waitTime = 3000 * (retries + 1); // 3s, 6s, 9s
+            console.log(`⚠️ ${errorType}, retrying in ${waitTime/1000} seconds... (${retries + 1}/${maxRetries})`);
+            await new Promise(resolve => setTimeout(resolve, waitTime));
             retries++;
           } else {
-            throw apiError; // Re-throw if not 503 or max retries reached
+            throw apiError; // Re-throw if not retryable or max retries reached
           }
         }
       }

@@ -354,16 +354,15 @@ const processEmailAsync = async (emailId, emailData, client) => {
                 pdf.filename
               );
               allInvoices.push(...processedFromPdf);
-              });
+            }
               
-              // Accumulate usage stats
-              if (ocrResult.usage) {
-                totalUsage.ocrPages += ocrResult.usage.ocrPages || 0;
-                totalUsage.ocrCost += ocrResult.usage.ocrCost || 0;
-                totalUsage.extractionTokens += ocrResult.usage.extractionTokens || 0;
-                totalUsage.extractionCost += ocrResult.usage.extractionCost || 0;
-                totalUsage.totalCost += ocrResult.usage.totalCost || 0;
-              }
+            // Accumulate usage stats
+            if (ocrResult.usage) {
+              totalUsage.ocrPages += ocrResult.usage.ocrPages || 0;
+              totalUsage.ocrCost += ocrResult.usage.ocrCost || 0;
+              totalUsage.extractionTokens += ocrResult.usage.extractionTokens || 0;
+              totalUsage.extractionCost += ocrResult.usage.extractionCost || 0;
+              totalUsage.totalCost += ocrResult.usage.totalCost || 0;
             }
           }
           

@@ -1,13 +1,15 @@
 import express from 'express';
 import { supabase } from '../utils/supabaseServer.js';
+import { authenticateUser } from '../middleware/auth.js';
 
 const router = express.Router();
 
 // Get all invoices (invoice-centric view)
-router.get('/', async (req, res) => {
+router.get('/', authenticateUser, async (req, res) => {
   try {
-    // For now, we'll extract invoices from processed_emails
-    // Once you run the SQL script, we can use the invoices table directly
+    const clientId = req.clientId;
+    
+    // Now filtering by client ID for security
     const { data: emails, error } = await supabase
       .from('processed_emails')
       .select(`
@@ -16,6 +18,7 @@ router.get('/', async (req, res) => {
           company_name
         )
       `)
+      .eq('client_id', clientId)  // SECURITY: Filter by client
       .not('extracted_data', 'is', null)
       .order('created_at', { ascending: false });
 
@@ -97,11 +100,14 @@ router.get('/', async (req, res) => {
 });
 
 // Get invoice statistics
-router.get('/stats', async (req, res) => {
+router.get('/stats', authenticateUser, async (req, res) => {
   try {
+    const clientId = req.clientId;
+    
     const { data: emails, error } = await supabase
       .from('processed_emails')
       .select('extracted_data, created_at')
+      .eq('client_id', clientId)  // SECURITY: Filter by client
       .not('extracted_data', 'is', null);
 
     if (error) throw error;
@@ -170,8 +176,10 @@ router.get('/stats', async (req, res) => {
 });
 
 // Get single invoice
-router.get('/:id', async (req, res) => {
+router.get('/:id', authenticateUser, async (req, res) => {
   try {
+    const clientId = req.clientId;
+    
     const { data: email, error } = await supabase
       .from('processed_emails')
       .select(`
@@ -182,6 +190,7 @@ router.get('/:id', async (req, res) => {
         )
       `)
       .eq('id', req.params.id)
+      .eq('client_id', clientId)  // SECURITY: Filter by client
       .single();
 
     if (error) throw error;

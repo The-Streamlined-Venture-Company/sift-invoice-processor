@@ -1,0 +1,25 @@
+{
+  "dependencies": {
+    "@mistralai/mistralai": "^1.7.5",
+    "@supabase/supabase-js": "^2.55.0",
+    "adm-zip": "^0.5.16",
+    "bcryptjs": "^3.0.2",
+    "cors": "^2.8.5",
+    "dotenv": "^17.2.1",
+    "express": "^5.1.0",
+    "express-rate-limit": "^8.0.1",
+    "googleapis": "^155.0.1",
+    "helmet": "^8.1.0",
+    "jsonwebtoken": "^9.0.2",
+    "multer": "^2.0.2",
+    "node-fetch": "^3.3.2",
+    "pdf-lib": "^1.17.1",
+    "pdf-parse": "^1.1.1",
+    "pdf-parse-fork": "^1.2.0",
+    "pdf-to-img": "^4.5.0",
+    "pdfjs-dist": "^5.4.54",
+    "sharp": "^0.34.3",
+    "unzipper": "^0.12.3",
+    "uuid": "^11.1.0"
+  }
+}

@@ -18,8 +18,22 @@ function Layout({ children }) {
   const [collapsed, setCollapsed] = useState(false)
 
   const handleLogout = async () => {
-    await supabase.auth.signOut()
-    navigate('/login')
+    try {
+      console.log('Attempting logout...')
+      const { error } = await supabase.auth.signOut()
+      if (error) {
+        console.error('Logout error:', error)
+        localStorage.clear()
+        sessionStorage.clear()
+      }
+      console.log('Logout successful, navigating to login')
+      navigate('/login')
+    } catch (err) {
+      console.error('Unexpected logout error:', err)
+      localStorage.clear()
+      sessionStorage.clear()
+      navigate('/login')
+    }
   }
 
   const navigation = [
