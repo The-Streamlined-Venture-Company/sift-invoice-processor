@@ -10,27 +10,27 @@
 
 Transform your invoice processing workflow with real-time AI automation. Send invoices to your dedicated inbox and watch as they're instantly processed, extracted, and organized - completely hands-free.
 
-## ✨ What's New (v1.5.0)
+## ✨ What's New (v1.6.0)
 
+- 👥 **Customer Fields** - Automatically extracts customer/recipient name and address
+- 🎨 **Flexible Categories** - Removed fixed categories; create custom category fields with your own rules
+- 🔄 **Unified Processing** - Consistent handling across all invoice formats (single/multi PDF, ZIP, mixed files)
 - 🛡️ **Privacy-Aware OCR** - Automatic detection and handling of masked/redacted content
 - 👁️ **Pixtral Vision Fallback** - Uses Mistral's vision model when OCR encounters privacy masking
 - 🏦 **Enhanced Banking Fields** - Reliably extracts vendor bank account numbers, sort codes, and SWIFT/BIC codes
 - 📝 **Invoice Descriptions** - AI-generated descriptions of what each invoice is for
 - 🎯 **Smarter Error Handling** - Clear distinction between errors and missing fields
-- 🔍 **Mistral OCR Integration** - Premium OCR with automatic fallback for complete extraction
-- 💰 **Confidence Explanations** - Understand why certain fields couldn't be extracted
 - 📦 **ZIP File Support** - Automatically extracts and processes invoices from ZIP archives
 - 🚀 **Real-time Webhooks** - Instant processing via AgentMail webhooks
-- 🔄 **Automatic Recovery** - Never miss an invoice with failover system
 
 ## 🎯 Key Features
 
 ### Core Capabilities
 - ⚡ **Instant Processing** - Real-time webhooks process emails immediately
-- 📦 **ZIP File Support** - Extracts and processes invoices from compressed archives
+- 📄 **All Invoice Formats** - Handles single PDFs, multi-invoice PDFs, multiple attachments, ZIPs, and mixed files
 - 🤖 **Advanced AI Engine** - Mistral OCR with automatic Pixtral vision fallback for privacy-masked content
-- 🛡️ **Privacy-Aware Processing** - Detects and handles redacted/masked content automatically
-- 📄 **Smart PDF Selection** - AI identifies invoices among multiple attachments
+- 👥 **Customer Tracking** - Extracts who's being billed (customer name and address)
+- 🎨 **Custom Fields** - Define your own fields including categories, PO numbers, or any data you need
 - 💱 **Multi-Currency** - Automatic detection and formatting (£, €, $, ¥)
 - 🏦 **Banking Details** - Reliably extracts account numbers, sort codes, SWIFT/BIC codes even from masked documents
 - 📝 **Auto Descriptions** - AI generates descriptions of invoice contents
@@ -121,6 +121,15 @@ npm run test:webhook     # Test webhook endpoint
 npm run recover          # Process any missed emails
 npm run recover:watch    # Auto-recover every 30 minutes
 ```
+
+## 📧 Supported Invoice Formats
+
+### All Common Scenarios Handled
+1. **Single Invoice PDF** - Standard vendor invoice 
+2. **Multi-Invoice PDF** - Consolidated statements with multiple invoices
+3. **Multiple PDF Email** - Several invoice attachments in one email
+4. **ZIP Archives** - Bulk invoice bundles (automatically extracted)
+5. **Mixed Attachments** - PDFs, images, and documents (filters intelligently)
 
 ## 🔄 How It Works
 

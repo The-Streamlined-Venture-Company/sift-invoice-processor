@@ -1,5 +1,53 @@
 # Changelog
 
+## [1.6.0] - 2025-08-12
+
+### Added
+- **Customer Fields**: Automatic extraction of customer/recipient information
+  - `customer_name`: Company or person being billed
+  - `customer_address`: Full billing address
+  - Customer column visible by default in dashboard
+  - Customer address column available (hidden by default)
+- **Unified Invoice Processing**: Consistent handling across all receipt scenarios
+  - Single PDF with one invoice
+  - Single PDF with multiple invoices (long documents)
+  - Email with multiple PDF attachments
+  - ZIP archives with multiple files
+  - Email with mixed file types (PDFs, images, docs)
+- **Invoice Processing Utilities** (`src/utils/invoiceProcessor.js`):
+  - `normalizeInvoiceData()`: Standardizes all field names and formats
+  - `createInvoiceRecord()`: Creates consistent database records
+  - `processMultipleInvoices()`: Handles batch processing
+  - `isValidInvoice()`: Validates extracted data
+  - `createInvoiceSummary()`: Generates statistics
+- **OCR Masking Detection**: Automatic fallback to Pixtral vision when privacy masking detected
+  - Detects asterisk patterns, underscores, and truncated content
+  - Ensures complete extraction of banking details
+
+### Changed
+- **Category Field**: Removed hardcoded category field
+  - Users can now create custom category fields with their own rules
+  - More flexibility for organization-specific categorization
+- **Field Normalization**: All invoice data now goes through unified processing
+  - Ensures consistency across all extraction methods
+  - Banking field cleanup (removes "NOTFOUND", "-", "null" values)
+
+### Fixed
+- **Banking Field Display**: Account number and bank columns now visible by default
+- **API Field Mapping**: Fixed incorrect field mappings in invoice API
+- **Multiple Invoice Detection**: Improved detection in long PDFs (DD156 issue resolved)
+
+### Documentation
+- Added comprehensive invoice receipt scenarios to USER-MANUAL.md
+- Updated ARCHITECTURE.md with unified processing pipeline details
+- Added custom fields documentation with examples
+
+## [1.5.0] - 2025-08-12
+
+### Fixed
+- **Mistral OCR Truncation**: Fixed issue where Mistral was replacing bottom portions of pages with asterisks
+- **Rentokil Invoice**: Successfully extracted bank details using Pixtral vision fallback
+
 ## [1.4.0] - 2025-08-12
 
 ### Added
