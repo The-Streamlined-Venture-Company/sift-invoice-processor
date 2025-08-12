@@ -128,8 +128,8 @@ export const processAgentMailMessage = async (message, inboxId) => {
   }
   
   return {
-    from: message.from || 'unknown@email.com',
-    to: message.to || `${inboxId}@agentmail.to`,
+    from: message.from?.[0]?.email || message.from || 'unknown@email.com',
+    to: message.to?.[0]?.email || message.to || `${inboxId}@agentmail.to`,
     subject: message.subject || 'No subject',
     body: message.text || message.body || '',
     html: message.html || '',

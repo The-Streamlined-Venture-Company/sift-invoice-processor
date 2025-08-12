@@ -66,7 +66,7 @@ function Landing() {
             {/* Badge */}
             <div className="inline-flex items-center space-x-2 px-3 py-1.5 bg-gray-50 border border-gray-200 rounded-full text-xs font-medium text-gray-600 mb-8">
               <Zap className="w-3 h-3" />
-              <span>Powered by Claude AI</span>
+              <span>Powered by Sift AI</span>
             </div>
             
             {/* Heading */}
@@ -225,7 +225,7 @@ function Landing() {
               {
                 step: '02',
                 title: 'AI extracts data',
-                description: 'Claude AI identifies vendors, amounts, dates, line items, and categories instantly.',
+                description: 'Sift AI identifies vendors, amounts, dates, line items, and categories instantly.',
               },
               {
                 step: '03',

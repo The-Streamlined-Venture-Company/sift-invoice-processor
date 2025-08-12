@@ -70,8 +70,8 @@ export default function Settings() {
                     AI Model
                   </label>
                   <select className="w-full px-3 py-2 border border-gray-300 rounded-md">
-                    <option>Claude 3.5 Sonnet (Default)</option>
-                    <option>GPT-4 Vision</option>
+                    <option>Sift AI Premium (Default)</option>
+                    <option>Sift AI Standard</option>
                   </select>
                 </div>
                 <div>

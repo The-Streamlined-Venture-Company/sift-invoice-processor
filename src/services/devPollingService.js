@@ -1,0 +1,220 @@
+import fetch from 'node-fetch';
+import dotenv from 'dotenv';
+import fs from 'fs/promises';
+import path from 'path';
+import { fileURLToPath } from 'url';
+
+dotenv.config();
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+const PROCESSED_IDS_FILE = path.join(__dirname, '../../.dev-processed-emails.json');
+const POLL_INTERVAL = parseInt(process.env.DEV_POLL_INTERVAL || '30000'); // 30 seconds default
+const AGENTMAIL_API_KEY = process.env.AGENTMAIL_API_KEY;
+const INBOX_ID = 'siftmail@agentmail.to';
+const WEBHOOK_URL = 'http://localhost:3001/webhook/agentmail';
+
+class DevPollingService {
+  constructor() {
+    this.isRunning = false;
+    this.processedIds = new Set();
+    this.pollInterval = null;
+  }
+
+  async loadProcessedIds() {
+    try {
+      const data = await fs.readFile(PROCESSED_IDS_FILE, 'utf-8');
+      this.processedIds = new Set(JSON.parse(data));
+    } catch (error) {
+      // File doesn't exist yet, that's okay
+      this.processedIds = new Set();
+    }
+  }
+
+  async saveProcessedIds() {
+    try {
+      await fs.writeFile(
+        PROCESSED_IDS_FILE, 
+        JSON.stringify([...this.processedIds], null, 2)
+      );
+    } catch (error) {
+      console.error('Failed to save processed IDs:', error);
+    }
+  }
+
+  async checkForNewEmails() {
+    try {
+      console.log('🔍 Checking for new emails...');
+      const response = await fetch(`https://api.agentmail.to/v0/inboxes/${INBOX_ID}/threads`, {
+        headers: {
+          'Authorization': `Bearer ${AGENTMAIL_API_KEY}`
+        }
+      });
+
+      if (!response.ok) {
+        throw new Error(`AgentMail API error: ${response.status}`);
+      }
+
+      const data = await response.json();
+      console.log(`📧 Found ${data.threads?.length || 0} total threads`);
+      
+      if (data.threads && data.threads.length > 0) {
+        let newEmailCount = 0;
+        
+        // SAFETY: Only process emails from the last 24 hours (for testing - change to 2 hours in production)
+        const timeWindowAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
+        const recentThreads = data.threads.filter(thread => {
+          const threadDate = new Date(thread.timestamp);
+          return threadDate > timeWindowAgo;
+        });
+        console.log(`   Recent threads (< 24 hours): ${recentThreads.length}`);
+        console.log(`   Already processed: ${this.processedIds.size}`);
+        
+        // SAFETY: Limit to 5 emails per poll cycle
+        const threadsToProcess = recentThreads
+          .filter(thread => !this.processedIds.has(thread.thread_id))
+          .slice(0, 5);
+        
+        if (threadsToProcess.length > 0) {
+          console.log(`📨 Found ${threadsToProcess.length} new email(s) to process`);
+        } else if (recentThreads.length > 0) {
+          console.log(`✅ No new emails (${recentThreads.length} recent, all processed)`);
+        }
+        
+        for (const thread of threadsToProcess) {
+          console.log(`📨 Processing: ${thread.subject}`);
+          
+          // Get full thread details
+          const threadResponse = await fetch(`https://api.agentmail.to/v0/inboxes/${INBOX_ID}/threads/${thread.thread_id}`, {
+            headers: {
+              'Authorization': `Bearer ${AGENTMAIL_API_KEY}`
+            }
+          });
+          
+          if (!threadResponse.ok) {
+            console.error(`❌ Failed to fetch thread details: ${threadResponse.status}`);
+            continue;
+          }
+          
+          const threadData = await threadResponse.json();
+          
+          // Send to webhook (same format as poll-agentmail.js)
+          const webhookData = {
+            event: 'message.received',
+            data: {
+              thread_id: thread.thread_id,
+              message_id: thread.thread_id,
+              id: thread.thread_id,
+              from: thread.senders?.map(s => ({ email: s.match(/<(.+)>/)?.[1] || s })) || [],
+              to: [{ email: INBOX_ID }],
+              subject: thread.subject,
+              text: threadData.preview || '',
+              attachments: threadData.attachments || threadData.messages?.[0]?.attachments || []
+            }
+          };
+          
+          try {
+            const webhookResponse = await fetch(WEBHOOK_URL, {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json'
+              },
+              body: JSON.stringify(webhookData)
+            });
+            
+            const result = await webhookResponse.json();
+            
+            if (result.duplicate) {
+              console.log(`⚠️  Already in database: ${thread.subject}`);
+            } else {
+              console.log(`✅ Processed: ${result.success ? 'Success' : 'Failed'}`);
+              newEmailCount++;
+            }
+          } catch (error) {
+            console.error(`❌ Error processing ${thread.subject}:`, error.message);
+          }
+          
+          // Mark as processed
+          this.processedIds.add(thread.thread_id);
+          
+          // Add small delay between processing
+          await new Promise(resolve => setTimeout(resolve, 1000));
+        }
+        
+        if (newEmailCount > 0) {
+          console.log(`📊 Processed ${newEmailCount} new email(s)`);
+          await this.saveProcessedIds();
+        }
+        
+        // Keep only recent thread IDs to prevent file from growing too large
+        if (this.processedIds.size > 200) {
+          const idsArray = Array.from(this.processedIds);
+          this.processedIds = new Set(idsArray.slice(-100));
+          await this.saveProcessedIds();
+        }
+      }
+    } catch (error) {
+      console.error('❌ Polling error:', error.message);
+    }
+  }
+
+  async start() {
+    // CRITICAL: Only run in development
+    if (process.env.NODE_ENV === 'production') {
+      console.log('🚫 Dev polling disabled in production (using webhooks)');
+      return;
+    }
+
+    // Check if explicitly disabled
+    if (process.env.DISABLE_DEV_POLLING === 'true') {
+      console.log('🚫 Dev polling explicitly disabled');
+      return;
+    }
+
+    console.log('🔄 Starting development email polling service');
+    console.log(`📧 Monitoring: ${INBOX_ID}`);
+    console.log(`⏱️  Poll interval: ${POLL_INTERVAL / 1000} seconds`);
+    
+    this.isRunning = true;
+    await this.loadProcessedIds();
+    
+    // Initial poll
+    await this.checkForNewEmails();
+    
+    // Set up interval
+    this.pollInterval = setInterval(() => {
+      if (this.isRunning) {
+        this.checkForNewEmails();
+      }
+    }, POLL_INTERVAL);
+  }
+
+  stop() {
+    console.log('🛑 Stopping development polling service');
+    this.isRunning = false;
+    
+    if (this.pollInterval) {
+      clearInterval(this.pollInterval);
+      this.pollInterval = null;
+    }
+  }
+}
+
+// Singleton instance
+let devPollingService = null;
+
+export function startDevPolling() {
+  if (!devPollingService) {
+    devPollingService = new DevPollingService();
+  }
+  return devPollingService.start();
+}
+
+export function stopDevPolling() {
+  if (devPollingService) {
+    devPollingService.stop();
+  }
+}
+
+export default DevPollingService;

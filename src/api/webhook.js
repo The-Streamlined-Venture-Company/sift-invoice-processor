@@ -241,7 +241,7 @@ router.post('/test-email',
       
       // Handle both webhook format and direct format
       const emailData = req.body.data ? {
-        from: req.body.data.from?.[0]?.email || req.body.data.from,
+        from: req.body.data.from?.[0]?.email || req.body.data.from || 'unknown@email.com',
         to: req.body.data.to?.[0]?.email || req.body.data.inbox_id || req.body.data.to,
         subject: req.body.data.subject,
         body: req.body.data.text || req.body.data.body,

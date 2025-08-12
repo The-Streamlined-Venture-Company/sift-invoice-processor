@@ -56,7 +56,6 @@ router.get('/', async (req, res) => {
           currency: data.currency || 'USD',
           
           // Additional
-          category: data.category,
           payment_terms: data.payment_terms,
           line_items: data.line_items,
           
@@ -121,7 +120,6 @@ router.get('/stats', async (req, res) => {
       total_amount: 0,
       by_currency: {},
       by_vendor: {},
-      by_category: {},
       recent_30_days: 0
     };
 
@@ -149,14 +147,6 @@ router.get('/stats', async (req, res) => {
         stats.by_vendor[vendor].count++;
         stats.by_vendor[vendor].total += total;
       }
-
-      // By category
-      const category = data.category || 'Uncategorized';
-      if (!stats.by_category[category]) {
-        stats.by_category[category] = { count: 0, total: 0 };
-      }
-      stats.by_category[category].count++;
-      stats.by_category[category].total += total;
 
       // Recent 30 days
       const thirtyDaysAgo = new Date();
@@ -222,7 +212,6 @@ router.get('/:id', async (req, res) => {
       currency: email.extracted_data.currency || 'USD',
       
       // Additional
-      category: email.extracted_data.category,
       payment_terms: email.extracted_data.payment_terms,
       line_items: email.extracted_data.line_items,
       

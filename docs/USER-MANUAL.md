@@ -9,12 +9,13 @@
 6. [ZIP File Support](#zip-file-support)
 7. [Multi-PDF Intelligence](#multi-pdf-intelligence)
 8. [AI Configuration](#ai-configuration)
-9. [Security & Sender Filtering](#security--sender-filtering)
-10. [Google Sheets Setup](#google-sheets-setup)
-11. [Managing Processed Emails](#managing-processed-emails)
-12. [Settings & Preferences](#settings--preferences)
-13. [Troubleshooting](#troubleshooting)
-14. [FAQ](#faq)
+9. [Custom Fields](#custom-fields)
+10. [Security & Sender Filtering](#security--sender-filtering)
+11. [Google Sheets Setup](#google-sheets-setup)
+12. [Managing Processed Emails](#managing-processed-emails)
+13. [Settings & Preferences](#settings--preferences)
+14. [Troubleshooting](#troubleshooting)
+15. [FAQ](#faq)
 
 ## Running the System
 
@@ -63,12 +64,43 @@ This will:
 ### What is Sift?
 Sift is an AI-powered service that automatically:
 - Receives your forwarded invoice emails at `siftmail@agentmail.to`
-- Processes PDF attachments using advanced AI (Anthropic Claude or OpenAI)
+- Processes PDF attachments using advanced AI (Mistral OCR, Anthropic Claude, or OpenAI)
 - Intelligently identifies which PDFs are actual invoices
-- Extracts key data (vendor, amount, dates, custom fields)
+- Extracts comprehensive data including banking details
+- Generates AI descriptions of invoice contents
 - Stores data in a database with full audit trail
 - Optionally exports to Google Sheets
 - Provides a real-time dashboard to monitor everything
+
+### Extracted Invoice Fields
+
+#### Core Invoice Data
+- **Vendor Name**: Supplier/company issuing the invoice
+- **Invoice Number**: Unique reference number
+- **Invoice Date**: Date the invoice was issued
+- **Due Date**: Payment due date
+- **Total Amount**: Full invoice amount including tax
+- **Currency**: Automatically detected (GBP, EUR, USD, etc.)
+- **Tax/VAT**: Tax amount and rate
+- **Subtotal**: Amount before tax
+
+#### Banking Information (NEW)
+- **Account Number**: Vendor's 8-digit bank account number
+- **Bank Name**: Name of the vendor's bank
+- **Sort Code**: UK sort code (XX-XX-XX format)
+- **SWIFT/BIC Code**: International banking code
+- **Country**: Extracted from address information
+
+#### Enhanced Fields (NEW)
+- **Description**: AI-generated summary of what the invoice is for
+- **Line Items**: Individual products/services with amounts
+- **Payment Terms**: Net 30, Due on receipt, etc.
+- **Customer Reference**: Your account number with the vendor
+
+#### Confidence & Explanations
+- **Confidence Score**: 0-100% accuracy rating
+- **Missing Field Explanations**: Clear reasons why certain fields couldn't be extracted
+- **Processing Notes**: Helpful context for incomplete extractions
 
 ### Current System Status
 ⚠️ **Note**: AgentMail webhook integration is pending. The system uses a polling monitor that checks for new emails every 30 seconds.
@@ -239,8 +271,11 @@ At the top of your dashboard, you can switch between two views:
 - **Total Amount**: Final amount due
 - **Tax**: Tax amount if present
 - **Line Items**: Individual products/services
-- **Category**: Auto-categorized type
 - **Payment Terms**: Net 30, Due on receipt, etc.
+- **Customer Name**: Company/person being billed
+- **Customer Address**: Billing address
+- **Bank Details**: Account number, bank name, sort code
+- **Description**: Brief summary of invoice contents
 
 ## ZIP File Support
 
@@ -391,22 +426,57 @@ Minimum confidence for auto-export:
 - **Manual Review**: Hold for approval (coming soon)
 - **Batch**: Process in groups (coming soon)
 
-### Custom Extraction Rules
+## Custom Fields
 
-#### Adding Custom Fields
-1. Click "Add Custom Field"
-2. Enter field name (e.g., "PO Number")
-3. Add description/example
-4. Save changes
+### Overview
+Sift allows you to define custom fields to extract specific data points from your invoices. This replaces the fixed category system with flexible, user-defined fields.
 
-#### Category Management
-Customize invoice categories:
-- Software & SaaS
-- Office Supplies
-- Professional Services
-- Utilities
-- Marketing
-- Custom categories...
+### Adding Custom Fields
+
+#### Step-by-Step Guide
+1. Navigate to **Settings → Custom Fields**
+2. Click **"Add Custom Field"**
+3. Configure field properties:
+   - **Field Name**: Display name (e.g., "PO Number", "Category")
+   - **Field Type**: Text, Number, Date, Currency, or Boolean
+   - **Description**: Help text for AI extraction
+   - **Examples**: Sample values to improve accuracy
+4. Toggle **"Enable"** to activate
+5. Click **"Save Changes"**
+
+#### Available Field Types
+- **Text**: General text values (default)
+- **Number**: Numeric values only
+- **Date**: Date values (formatted as YYYY-MM-DD)
+- **Currency**: Monetary amounts
+- **Boolean**: Yes/No or True/False values
+
+### Creating a Category Field
+To replace the old category system:
+1. Add a custom field named "Category"
+2. Set type to "Text"
+3. Add description: "Categorize this invoice (e.g., Software, Marketing, Utilities)"
+4. Provide examples: "Software & SaaS, Office Supplies, Professional Services"
+5. Save and enable
+
+### Default Extracted Fields
+These fields are always extracted:
+- Vendor Name & Address
+- Customer Name & Address (NEW)
+- Invoice Number & Date
+- Due Date
+- Total Amount & Currency
+- Tax Amount
+- Line Items
+- Payment Terms
+- Bank Details (Account, Bank Name, Sort Code)
+- Description (Brief summary)
+
+### Managing Custom Fields
+- **Edit**: Click field name to modify
+- **Delete**: Click trash icon (data preserved)
+- **Reorder**: Drag fields to change display order
+- **Toggle**: Enable/disable without deleting
 
 ## Security & Sender Filtering
 

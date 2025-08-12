@@ -13,7 +13,7 @@ export default function InvoiceList() {
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState('all');
-  const [timeFrame, setTimeFrame] = useState('this-month');
+  const [timeFrame, setTimeFrame] = useState('last-3-months'); // Changed default to show more invoices
   const [showTimeDropdown, setShowTimeDropdown] = useState(false);
   const [showExportDropdown, setShowExportDropdown] = useState(false);
   const [showDatePicker, setShowDatePicker] = useState(false);

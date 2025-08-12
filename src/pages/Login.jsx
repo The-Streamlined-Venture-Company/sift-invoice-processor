@@ -133,7 +133,7 @@ function Login() {
           <div className="flex items-center justify-center space-x-4 text-sm text-gray-500">
             <span>Powered by</span>
             <div className="flex items-center space-x-2">
-              <span className="font-medium">Anthropic</span>
+              <span className="font-medium">Sift AI</span>
               <span>•</span>
               <span className="font-medium">Supabase</span>
               <span>•</span>

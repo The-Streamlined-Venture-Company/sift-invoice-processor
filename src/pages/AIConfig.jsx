@@ -147,9 +147,9 @@ function AIConfig() {
               onChange={(e) => setConfig({ ...config, model: e.target.value })}
               className="input"
             >
-              <option value="claude-3-sonnet">Claude 3 Sonnet (Balanced)</option>
-              <option value="claude-3-opus">Claude 3 Opus (Most Capable)</option>
-              <option value="claude-3-haiku">Claude 3 Haiku (Fastest)</option>
+              <option value="claude-3-sonnet">Sift AI Standard (Balanced)</option>
+              <option value="claude-3-opus">Sift AI Premium (Most Capable)</option>
+              <option value="claude-3-haiku">Sift AI Express (Fastest)</option>
             </select>
             <p className="text-xs text-gray-500 mt-1">
               Choose based on accuracy vs speed requirements

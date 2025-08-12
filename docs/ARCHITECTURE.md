@@ -20,13 +20,16 @@ Sift is an AI-powered invoice processing platform that automatically extracts st
 ```mermaid
 graph TD
     A[Email Sender] -->|Forwards Invoice| B[siftmail@agentmail.to]
-    B -->|Polling| C[Email Monitor]
-    C -->|Webhook| D[Sift Backend]
-    D -->|Extract| E[Anthropic Claude]
-    D -->|Fallback| F[OpenAI GPT]
-    D -->|Store| G[Supabase DB]
-    D -->|Export| H[Google Sheets]
+    B -->|Webhook/Polling| C[Sift Backend]
+    C -->|OCR Extract| D[Mistral OCR]
+    C -->|Fallback 1| E[Anthropic Claude]
+    C -->|Fallback 2| F[OpenAI GPT]
+    C -->|Store| G[Supabase DB]
+    C -->|Export| H[Google Sheets]
     I[User Dashboard] -->|Monitor| G
+    D -->|Extracted Text| C
+    E -->|Extracted Data| C
+    F -->|Extracted Data| C
 ```
 
 ## Current Implementation Status
@@ -49,8 +52,9 @@ graph TD
 - **Database**: Supabase (PostgreSQL)
 - **Authentication**: Client-based authorization
 - **AI Processing**: 
-  - Primary: Anthropic Claude 3.5 Sonnet (direct PDF processing)
-  - Fallback: OpenAI GPT-4/GPT-3.5 (when Anthropic credits exhausted)
+  - Primary: Mistral OCR (mistral-ocr-latest for high-accuracy text extraction)
+  - Secondary: Anthropic Claude 3.5 Sonnet (direct PDF processing)
+  - Fallback: OpenAI GPT-4/GPT-3.5 (when other providers exhausted)
 - **Email Reception**: 
   - AgentMail API (polling-based via monitor script)
   - Webhook endpoint ready (awaiting AgentMail fix)
@@ -126,19 +130,27 @@ sift/
 
 ### 3. AI Extraction Services
 **Files**: 
-- `src/services/anthropicService.js` - Primary AI processor
+- `src/services/mistralOCRService.js` - Premium OCR extraction
+- `src/services/mistralService.js` - Mistral vision processing
+- `src/services/anthropicService.js` - Secondary AI processor
 - `src/services/openaiService.js` - Fallback processor
 
 Features:
-- Direct PDF processing (Anthropic)
+- **Mistral OCR** - Process up to 1000 pages with high accuracy
+- Direct PDF processing (Anthropic/Mistral)
 - **Multi-invoice detection in single PDFs**
   - Page-by-page analysis
   - Invoice boundary detection
   - Automatic splitting and separate processing
+- **Enhanced field extraction**:
+  - Vendor bank account numbers (8-digit)
+  - Sort codes (XX-XX-XX format)
+  - SWIFT/BIC codes
+  - AI-generated invoice descriptions
 - Multi-document invoice selection
 - Structured data extraction
 - Custom field extraction
-- Confidence scoring
+- Confidence scoring with explanations
 - Token usage and cost tracking
 
 ### 4. Email Processor
@@ -197,11 +209,16 @@ Features:
    - Identifies PDF files for processing
 
 3. **AI Processing**
-   - PDFs sent to Anthropic Claude (primary)
-   - Falls back to OpenAI if credits exhausted
+   - PDFs sent to Mistral OCR for text extraction (primary)
+   - Falls back to Anthropic Claude if OCR fails
+   - Further fallback to OpenAI if credits exhausted
    - AI identifies which PDFs are actual invoices
-   - Extracts structured data for each invoice
+   - Extracts structured data including:
+     - Vendor bank account numbers (8-digit)
+     - Sort codes and SWIFT/BIC codes
+     - AI-generated invoice descriptions
    - **Processes all invoices from ZIP files separately**
+   - Generates confidence explanations for missing fields
 
 4. **Data Storage**
    - Extracted data saved to `processed_emails` table
@@ -264,22 +281,43 @@ POST   /webhook/agentmail     - Receive email notifications (from monitor)
 
 #### `processed_emails`
 ```sql
-- id (UUID, PK)              - Email record ID
-- client_id (UUID, FK)       - Owner client
-- email_message_id (TEXT)    - AgentMail message ID
-- email_thread_id (TEXT)     - AgentMail thread ID
-- sender (TEXT)              - Sender email address
-- subject (TEXT)             - Email subject
-- received_at (TIMESTAMP)    - When email received
-- processed_at (TIMESTAMP)   - When processing completed
-- status (TEXT)              - pending/processing/completed/failed
-- attachments (JSONB)        - Attachment metadata
-- invoice_data (JSONB)       - Extracted invoice data array
-- ai_provider (TEXT)         - anthropic/openai
-- confidence_score (INT)     - Average confidence
-- processing_cost (DECIMAL)  - AI processing cost
-- error_message (TEXT)       - Error details if failed
+- id (UUID, PK)                    - Email record ID
+- client_id (UUID, FK)             - Owner client
+- email_message_id (TEXT)          - AgentMail message ID
+- email_thread_id (TEXT)           - AgentMail thread ID
+- email_from (TEXT)                - Sender email address
+- email_subject (TEXT)             - Email subject
+- email_body (TEXT)                - Email body content
+- attachments (JSONB)              - Attachment metadata
+- extracted_data (JSONB)           - Extracted invoice data
+- processing_status (TEXT)         - pending/processing/completed/failed
+- confidence_score (INT)           - Extraction confidence (0-100)
+- error_message (TEXT)             - Error details (only for failures)
+- confidence_explanation (TEXT)    - Why certain fields weren't extracted
+- processed_at (TIMESTAMP)         - When processing completed
+
+-- Invoice Fields (extracted from AI)
+- vendor (TEXT)                    - Vendor/supplier name
+- total (DECIMAL)                  - Invoice total amount
+- currency (TEXT)                  - Currency code (GBP, USD, EUR)
+- invoice_number (TEXT)            - Invoice number/reference
+- invoice_date (DATE)              - Invoice date
+- due_date (DATE)                  - Payment due date
+- description (TEXT)               - AI-generated invoice description
+
+-- Banking Fields
+- account_number (TEXT)            - Vendor's bank account number
+- bank (TEXT)                      - Bank name
+- sort_code (TEXT)                 - UK sort code (XX-XX-XX)
+- swift_code (TEXT)                - SWIFT/BIC code
+- country (TEXT)                   - Country from address
+
+-- Customer Fields (NEW)
+- customer_name (TEXT)             - Customer/recipient name
+- customer_address (TEXT)          - Customer billing address
+
 - created_at (TIMESTAMP)
+- updated_at (TIMESTAMP)
 ```
 
 #### `processing_logs`
@@ -309,7 +347,19 @@ POST   /webhook/agentmail     - Receive email notifications (from monitor)
 - **Issue**: Webhook API endpoints documented but non-functional
 - **Status**: Awaiting response from AgentMail support
 
-### 2. Anthropic Integration (Primary)
+### 2. Mistral Integration (Primary)
+- **Models**: 
+  - mistral-ocr-latest (OCR extraction)
+  - mistral-small-latest (text processing)
+  - pixtral-latest (vision processing)
+- **Features**:
+  - Premium OCR with 1000-page support
+  - Bank detail extraction (account numbers, sort codes, SWIFT)
+  - Invoice description generation
+  - Cost-effective processing (~$0.001 per page)
+- **Cost**: $1 per 1000 pages for OCR
+
+### 3. Anthropic Integration (Secondary)
 - **Model**: Claude 3.5 Sonnet (claude-3-5-sonnet-20241022)
 - **Features**: 
   - Direct PDF processing without text extraction
@@ -319,7 +369,7 @@ POST   /webhook/agentmail     - Receive email notifications (from monitor)
 - **Token Limits**: 200K context window
 - **Cost Tracking**: Per-request cost calculation
 
-### 3. OpenAI Integration (Fallback)
+### 4. OpenAI Integration (Fallback)
 - **Models**: GPT-4 Turbo, GPT-3.5 Turbo
 - **Usage**: When Anthropic credits exhausted
 - **Limitations**: 

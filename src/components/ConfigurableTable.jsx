@@ -33,7 +33,6 @@ export default function ConfigurableTable({ invoices = [] }) {
     { id: 'bank', label: 'Bank', visible: true, width: 'w-32' },
     { id: 'customer_name', label: 'Customer', visible: true, width: 'w-40' },
     { id: 'customer_address', label: 'Customer Address', visible: false, width: 'w-48' },
-    { id: 'category', label: 'Category', visible: false, width: 'w-32' },
     { id: 'payment_terms', label: 'Terms', visible: false, width: 'w-32' },
   ];
 
@@ -341,13 +340,6 @@ export default function ConfigurableTable({ invoices = [] }) {
       
       case 'customer_address':
         return <div className="text-sm text-gray-900">{invoice.customer_address || '-'}</div>;
-      
-      case 'category':
-        return (
-          <span className="px-2 py-1 text-xs rounded-full bg-blue-100 text-blue-800">
-            {invoice.category || 'Uncategorized'}
-          </span>
-        );
       
       case 'payment_terms':
         return <div className="text-sm text-gray-900">{invoice.payment_terms || '-'}</div>;

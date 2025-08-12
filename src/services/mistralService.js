@@ -24,7 +24,8 @@ const MISTRAL_MODELS = {
 };
 
 // Default model for document processing
-const DEFAULT_MODEL = MISTRAL_MODELS.PIXTRAL_LARGE;
+// Using 12B for better performance with large documents
+const DEFAULT_MODEL = MISTRAL_MODELS.PIXTRAL_12B;
 
 /**
  * Convert PDF to images for Mistral processing
@@ -37,7 +38,8 @@ async function pdfToImages(pdfBuffer, filename) {
     console.log(`📄 Converting PDF to images: ${filename}`);
     
     const images = [];
-    const document = await pdf(pdfBuffer, { scale: 2.0 });
+    // Lower resolution for large PDFs to avoid timeouts
+    const document = await pdf(pdfBuffer, { scale: 1.0 });
     
     for await (const image of document) {
       // Convert to base64
@@ -45,9 +47,9 @@ async function pdfToImages(pdfBuffer, filename) {
       images.push(base64Image);
       console.log(`   ✅ Converted page ${images.length}`);
       
-      // Mistral has a limit of 8 images per request
-      if (images.length >= 8) {
-        console.log('   ⚠️ Reached Mistral image limit (8), processing first 8 pages only');
+      // Limit to 4 images for large documents to avoid timeouts
+      if (images.length >= 4) {
+        console.log('   ⚠️ Limiting to 4 pages for large documents');
         break;
       }
     }
@@ -91,7 +93,11 @@ For EACH invoice found, extract:
 - Tax/VAT amount and rate
 - Total amount
 - Payment terms
-- Any reference numbers (PO number, etc.)`;
+- Any reference numbers (PO number, etc.)
+- Account number (CRITICAL - customer account number, client number, reference number - check entire document)
+- Bank name (CRITICAL - bank name from payment details, check for Barclays, HSBC, Lloyds, etc.)
+- Country (vendor or customer country)
+- Description (Generate a brief description of what this invoice is for based on line items)`;
 
     // Add custom fields if provided
     if (customFields && customFields.length > 0) {
@@ -129,6 +135,10 @@ Return the data in this exact JSON format:
       "total_amount": number,
       "payment_terms": "string",
       "po_number": "string",
+      "account_number": "string (REQUIRED - use 'NOTFOUND' if not present)",
+      "bank_name": "string (REQUIRED - use 'NOTFOUND' if not present)",
+      "country": "string or null",
+      "description": "string (brief description of invoice contents)",
       "custom_fields": {},
       "page_numbers": [1, 2]
     }
@@ -170,7 +180,15 @@ If you cannot find a field, use null. Be precise with numbers and dates.`;
     console.log(`✅ Mistral processing complete in ${processingTime}ms`);
     
     // Parse the response
-    const result = response.choices[0].message.content;
+    let result = response.choices[0].message.content;
+    
+    // Remove markdown code blocks if present
+    if (result.includes('```json')) {
+      result = result.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
+    } else if (result.includes('```')) {
+      result = result.replace(/```\n?/g, '').trim();
+    }
+    
     const extractedData = JSON.parse(result);
     
     // Log token usage
@@ -252,6 +270,12 @@ export async function processWithMistral(pdfBuffer, filename, options = {}) {
       tax_rate: invoice.tax_rate,
       payment_terms: invoice.payment_terms,
       po_number: invoice.po_number,
+      
+      // Additional important fields
+      account_number: invoice.account_number !== 'NOTFOUND' ? invoice.account_number : null,
+      bank: invoice.bank_name !== 'NOTFOUND' ? invoice.bank_name : (invoice.bank !== 'NOTFOUND' ? invoice.bank : null),
+      country: invoice.country || null,
+      description: invoice.description || null,
       
       // Line items
       line_items: invoice.line_items,

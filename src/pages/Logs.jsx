@@ -15,142 +15,49 @@ import {
   ChevronDown,
   ChevronRight,
   Zap,
-  Database,
   Brain,
-  Send,
-  Eye
+  Inbox,
+  Layers
 } from 'lucide-react'
 
 function Logs() {
-  const [logs, setLogs] = useState([])
   const [emails, setEmails] = useState([])
+  const [logs, setLogs] = useState([])
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
   const [expandedEmails, setExpandedEmails] = useState(new Set())
   const [autoRefresh, setAutoRefresh] = useState(true)
+  const [activeView, setActiveView] = useState('emails') // 'emails' or 'pdfs'
   const navigate = useNavigate()
 
-  // Fetch logs and emails
-  const fetchLogs = async () => {
+  // Fetch emails and their logs
+  const fetchData = async () => {
     try {
       setRefreshing(true)
       
-      // Fetch processed emails with their status
-      const response = await api.getProcessedEmails(1, 100)
+      // Fetch ALL emails (not just invoices) directly from emails endpoint
+      const response = await fetch('/api/emails?limit=100')
+      const emailData = await response.json()
       
-      // Also fetch detailed processing logs
-      const logsResponse = await fetch('/api/logs?limit=200')
+      // Fetch detailed processing logs
+      const logsResponse = await fetch('/api/logs?limit=500')
       const logsData = await logsResponse.json()
       
       if (logsData.success && logsData.logs) {
-        // Use real logs instead of generated ones
         const sortedLogs = logsData.logs
           .filter(log => log && log.created_at)
-          .sort((a, b) => {
-            try {
-              return new Date(b.created_at) - new Date(a.created_at)
-            } catch (err) {
-              return 0
-            }
-          })
+          .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
         setLogs(sortedLogs)
       }
       
-      if (response.emails) {
-        // Sort by created_at descending (newest first)
-        const sortedEmails = response.emails
-          .filter(email => email && email.created_at) // Filter out emails without timestamps
-          .sort((a, b) => {
-            try {
-              return new Date(b.created_at) - new Date(a.created_at)
-            } catch (err) {
-              return 0 // Keep original order if date parsing fails
-            }
-          })
+      if (emailData.emails) {
+        const sortedEmails = emailData.emails
+          .filter(email => email && email.created_at)
+          .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
         setEmails(sortedEmails)
-        
-        // Skip generated logs - we're using real logs from the API now
-        /*
-        // Generate logs from email processing stages
-        const generatedLogs = []
-        sortedEmails.forEach(email => {
-          // Skip if no valid timestamp
-          if (!email.created_at) return
-          
-          // Email received log
-          generatedLogs.push({
-            id: `${email.id}-received`,
-            timestamp: email.created_at,
-            type: 'email_received',
-            message: `Email received: ${email.email_subject || 'No subject'}`,
-            details: {
-              from: email.email_from,
-              subject: email.email_subject,
-              attachments: email.attachment_count || 0
-            },
-            status: 'success',
-            email_id: email.id
-          })
-          
-          // Processing started log
-          if (email.processing_started_at) {
-            generatedLogs.push({
-              id: `${email.id}-processing`,
-              timestamp: email.processing_started_at,
-              type: 'processing_started',
-              message: `Processing started for: ${email.email_subject}`,
-              status: 'info',
-              email_id: email.id
-            })
-          }
-          
-          // AI extraction log
-          if (email.extracted_data) {
-            generatedLogs.push({
-              id: `${email.id}-extraction`,
-              timestamp: email.extraction_completed_at || email.updated_at,
-              type: 'ai_extraction',
-              message: `AI extracted invoice data with ${email.confidence_score}% confidence`,
-              details: {
-                vendor: email.vendor,
-                total: email.total,
-                currency: email.currency,
-                confidence: email.confidence_score
-              },
-              status: email.confidence_score >= 80 ? 'success' : 'warning',
-              email_id: email.id
-            })
-          }
-          
-          // Completion or error log
-          if (email.processing_status === 'completed') {
-            generatedLogs.push({
-              id: `${email.id}-completed`,
-              timestamp: email.updated_at,
-              type: 'processing_completed',
-              message: `Successfully processed invoice from ${email.vendor}`,
-              status: 'success',
-              email_id: email.id
-            })
-          } else if (email.processing_status === 'failed') {
-            generatedLogs.push({
-              id: `${email.id}-failed`,
-              timestamp: email.updated_at,
-              type: 'processing_failed',
-              message: `Failed to process: ${email.error_message || 'Unknown error'}`,
-              status: 'error',
-              email_id: email.id
-            })
-          }
-        })
-        
-        // Sort logs by timestamp descending
-        generatedLogs.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp))
-        setLogs(generatedLogs)
-        */
       }
     } catch (error) {
-      console.error('Error fetching logs:', error)
+      console.error('Error fetching data:', error)
     } finally {
       setLoading(false)
       setRefreshing(false)
@@ -166,12 +73,12 @@ function Logs() {
     }
     
     // Initial fetch
-    fetchLogs()
+    fetchData()
     
-    // Set up auto-refresh if enabled
+    // Auto-refresh
     let interval
     if (autoRefresh) {
-      interval = setInterval(fetchLogs, 3000) // Refresh every 3 seconds
+      interval = setInterval(fetchData, 3000)
     }
     
     return () => {
@@ -189,71 +96,54 @@ function Logs() {
     setExpandedEmails(newExpanded)
   }
 
-  const getStatusIcon = (status) => {
-    switch (status) {
-      case 'success':
-        return <CheckCircle className="w-5 h-5 text-green-500" />
-      case 'error':
-        return <XCircle className="w-5 h-5 text-red-500" />
-      case 'warning':
-        return <AlertCircle className="w-5 h-5 text-yellow-500" />
-      case 'info':
-        return <Clock className="w-5 h-5 text-gray-600" />
-      default:
-        return <Activity className="w-5 h-5 text-gray-400" />
+  const getEmailStatus = (email) => {
+    if (email.processing_status === 'completed') {
+      return { label: 'Completed', color: 'text-green-600 bg-green-50', icon: CheckCircle }
     }
+    if (email.processing_status === 'failed') {
+      return { label: 'Failed', color: 'text-red-600 bg-red-50', icon: XCircle }
+    }
+    if (email.processing_status === 'processing') {
+      return { label: 'Processing', color: 'text-blue-600 bg-blue-50 animate-pulse', icon: Loader2 }
+    }
+    if (email.extracted_data) {
+      return { label: 'Processing', color: 'text-blue-600 bg-blue-50', icon: Brain }
+    }
+    return { label: 'Just Arrived', color: 'text-gray-600 bg-gray-50', icon: Inbox }
   }
 
-  const getTypeIcon = (type) => {
+  const getLogIcon = (type) => {
     switch (type) {
       case 'email_received':
-        return <Mail className="w-5 h-5 text-gray-700" />
+        return <Mail className="w-4 h-4 text-gray-500" />
       case 'processing_started':
-        return <Loader2 className="w-5 h-5 text-gray-700 animate-spin" />
+        return <Clock className="w-4 h-4 text-blue-500" />
       case 'ai_processing_started':
       case 'ai_processing_completed':
-        return <Brain className="w-5 h-5 text-gray-700" />
+        return <Brain className="w-4 h-4 text-purple-500" />
       case 'pdf_detected':
       case 'attachment_fetched':
-        return <FileText className="w-5 h-5 text-gray-600" />
-      case 'multiple_invoices_detected':
-        return <FileText className="w-5 h-5 text-gray-700" />
-      case 'invoice_saved':
-      case 'database_saved':
-        return <Database className="w-5 h-5 text-green-600" />
-      case 'webhook_received':
-      case 'webhook_sent':
-        return <Send className="w-5 h-5 text-gray-700" />
+        return <FileText className="w-4 h-4 text-gray-500" />
       case 'processing_completed':
-        return <CheckCircle className="w-5 h-5 text-green-600" />
+        return <CheckCircle className="w-4 h-4 text-green-500" />
       case 'processing_failed':
-        return <XCircle className="w-5 h-5 text-red-600" />
-      case 'duplicate_detected':
-        return <AlertCircle className="w-5 h-5 text-yellow-600" />
-      case 'polling_check':
-        return <Activity className="w-5 h-5 text-gray-600" />
+        return <XCircle className="w-4 h-4 text-red-500" />
       default:
-        return <Activity className="w-5 h-5 text-gray-600" />
+        return <Activity className="w-4 h-4 text-gray-400" />
     }
   }
 
-  const getProcessingStage = (email) => {
-    if (email.processing_status === 'completed') return 'Completed'
-    if (email.processing_status === 'failed') return 'Failed'
-    if (email.processing_status === 'processing') return 'Processing'
-    if (email.extracted_data) return 'Extracting'
-    return 'Received'
-  }
-
-  const getStageColor = (stage) => {
-    switch (stage) {
-      case 'Completed': return 'text-green-600 bg-green-50'
-      case 'Failed': return 'text-red-600 bg-red-50'
-      case 'Processing': return 'text-blue-600 bg-blue-50'
-      case 'Extracting': return 'text-gray-600 bg-gray-50'
-      case 'Received': return 'text-gray-600 bg-gray-50'
-      default: return 'text-gray-600 bg-gray-50'
-    }
+  const formatTimestamp = (timestamp) => {
+    if (!timestamp) return 'Unknown time'
+    const date = new Date(timestamp)
+    const now = new Date()
+    const diffMs = now - date
+    const diffMins = Math.floor(diffMs / 60000)
+    
+    if (diffMins < 1) return 'Just now'
+    if (diffMins < 60) return `${diffMins} min${diffMins === 1 ? '' : 's'} ago`
+    if (diffMins < 1440) return format(date, 'HH:mm')
+    return format(date, 'MMM d, HH:mm')
   }
 
   return (
@@ -264,7 +154,7 @@ function Logs() {
           <div className="flex items-center justify-between">
             <div className="flex items-center space-x-3">
               <Activity className="w-8 h-8 text-gray-700" />
-              <h1 className="text-2xl font-bold text-gray-900">Processing Logs</h1>
+              <h1 className="text-2xl font-bold text-gray-900">Activity Log</h1>
             </div>
             <div className="flex items-center space-x-4">
               <button
@@ -276,10 +166,10 @@ function Logs() {
                 }`}
               >
                 <Zap className={`w-4 h-4 mr-2 ${autoRefresh ? 'animate-pulse' : ''}`} />
-                {autoRefresh ? 'Auto-refresh ON' : 'Auto-refresh OFF'}
+                {autoRefresh ? 'Live' : 'Paused'}
               </button>
               <button
-                onClick={fetchLogs}
+                onClick={fetchData}
                 disabled={refreshing}
                 className="flex items-center px-4 py-2 bg-teal-600 text-white rounded-lg hover:bg-teal-700 disabled:opacity-50"
               >
@@ -291,224 +181,302 @@ function Logs() {
         </div>
       </header>
 
-      <div className="px-6 py-8 max-w-7xl mx-auto">
-        {/* Status Overview */}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8">
-          <div className="bg-white rounded-lg p-4 border border-gray-200">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-gray-600">Total Emails</p>
-                <p className="text-2xl font-bold text-gray-900">{emails.length}</p>
-              </div>
-              <Mail className="w-8 h-8 text-gray-400" />
-            </div>
-          </div>
-          
-          <div className="bg-white rounded-lg p-4 border border-gray-200">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-gray-600">Processing</p>
-                <p className="text-2xl font-bold text-blue-600">
-                  {emails.filter(e => e.processing_status === 'processing').length}
-                </p>
-              </div>
-              <Loader2 className="w-8 h-8 text-blue-400 animate-spin" />
-            </div>
-          </div>
-          
-          <div className="bg-white rounded-lg p-4 border border-gray-200">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-gray-600">Completed</p>
-                <p className="text-2xl font-bold text-green-600">
-                  {emails.filter(e => e.processing_status === 'completed').length}
-                </p>
-              </div>
-              <CheckCircle className="w-8 h-8 text-green-400" />
-            </div>
-          </div>
-          
-          <div className="bg-white rounded-lg p-4 border border-gray-200">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-gray-600">Failed</p>
-                <p className="text-2xl font-bold text-red-600">
-                  {emails.filter(e => e.processing_status === 'failed').length}
-                </p>
-              </div>
-              <XCircle className="w-8 h-8 text-red-400" />
-            </div>
-          </div>
+      <div className="px-6 py-8 max-w-6xl mx-auto">
+        {/* View Toggle */}
+        <div className="flex gap-2 mb-6">
+          <button
+            onClick={() => setActiveView('emails')}
+            className={`px-4 py-2 rounded-lg font-medium transition-colors flex items-center gap-2 ${
+              activeView === 'emails' 
+                ? 'bg-teal-600 text-white' 
+                : 'bg-white text-gray-700 border border-gray-300 hover:bg-gray-50'
+            }`}
+          >
+            <Mail className="w-4 h-4" />
+            Emails Received
+          </button>
+          <button
+            onClick={() => setActiveView('pdfs')}
+            className={`px-4 py-2 rounded-lg font-medium transition-colors flex items-center gap-2 ${
+              activeView === 'pdfs' 
+                ? 'bg-teal-600 text-white' 
+                : 'bg-white text-gray-700 border border-gray-300 hover:bg-gray-50'
+            }`}
+          >
+            <FileText className="w-4 h-4" />
+            Individual PDFs
+          </button>
         </div>
-
-        {/* Email Processing Pipeline */}
-        <div className="bg-white rounded-lg border border-gray-200 mb-8">
-          <div className="p-6 border-b border-gray-200">
-            <h2 className="text-lg font-semibold text-gray-900">Email Processing Pipeline</h2>
-            <p className="text-sm text-gray-500 mt-1">Real-time view of emails being processed</p>
-          </div>
-          
-          <div className="divide-y divide-gray-200">
-            {emails.length === 0 ? (
-              <div className="text-center py-12">
-                <Mail className="w-12 h-12 text-gray-300 mx-auto mb-4" />
-                <p className="text-gray-500">No emails received yet</p>
-                <p className="text-sm text-gray-400 mt-2">
-                  Forward invoices to <span className="font-mono">siftmail@agentmail.to</span>
-                </p>
-              </div>
-            ) : (
-              emails.slice(0, 10).map(email => {
-                const isExpanded = expandedEmails.has(email.id)
-                const stage = getProcessingStage(email)
-                const emailLogs = logs.filter(log => log.email_id === email.id)
-                
-                return (
-                  <div key={email.id} className="hover:bg-gray-50">
-                    <div
-                      className="p-4 cursor-pointer"
-                      onClick={() => toggleEmailExpansion(email.id)}
-                    >
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center space-x-3">
-                          {isExpanded ? (
-                            <ChevronDown className="w-5 h-5 text-gray-400" />
-                          ) : (
-                            <ChevronRight className="w-5 h-5 text-gray-400" />
-                          )}
-                          <div className="flex-1">
-                            <div className="flex items-center space-x-3">
-                              <p className="font-medium text-gray-900">
-                                {email.email_subject || 'No subject'}
-                              </p>
-                              <span className={`px-2 py-1 rounded-full text-xs font-medium ${getStageColor(stage)}`}>
-                                {stage}
-                              </span>
-                            </div>
-                            <p className="text-sm text-gray-500 mt-1">
-                              From: {email.email_from} • {email.created_at ? format(new Date(email.created_at), 'MMM d, HH:mm:ss') : 'Unknown time'}
-                            </p>
-                          </div>
-                        </div>
-                        
-                        {email.processing_status === 'processing' && (
-                          <Loader2 className="w-5 h-5 text-blue-500 animate-spin" />
-                        )}
-                        {email.processing_status === 'completed' && (
-                          <CheckCircle className="w-5 h-5 text-green-500" />
-                        )}
-                        {email.processing_status === 'failed' && (
-                          <XCircle className="w-5 h-5 text-red-500" />
-                        )}
-                      </div>
-                    </div>
-                    
-                    {isExpanded && (
-                      <div className="px-4 pb-4 pl-12">
-                        <div className="bg-gray-50 rounded-lg p-4">
-                          <h4 className="text-sm font-medium text-gray-700 mb-3">Processing Timeline</h4>
-                          <div className="space-y-2">
-                            {emailLogs.map(log => (
-                              <div key={log.id} className="flex items-start space-x-3">
-                                <div className="flex-shrink-0 mt-1">
-                                  {getTypeIcon(log.type)}
-                                </div>
-                                <div className="flex-1">
-                                  <p className="text-sm text-gray-900">{log.message}</p>
-                                  {log.details && (
-                                    <div className="text-xs text-gray-500 mt-1">
-                                      {log.details.vendor && <span>Vendor: {log.details.vendor} • </span>}
-                                      {log.details.total && <span>Total: {log.details.currency} {log.details.total} • </span>}
-                                      {log.details.confidence && <span>Confidence: {log.details.confidence}%</span>}
-                                    </div>
-                                  )}
-                                  <p className="text-xs text-gray-400 mt-1">
-                                    {log.created_at ? format(new Date(log.created_at), 'HH:mm:ss.SSS') : 'Unknown time'}
-                                  </p>
-                                </div>
-                                <div className="flex-shrink-0">
-                                  {getStatusIcon(log.status)}
-                                </div>
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-                        
-                        {email.extracted_data && (
-                          <div className="mt-4 bg-blue-50 rounded-lg p-4">
-                            <h4 className="text-sm font-medium text-blue-900 mb-2">Extracted Data</h4>
-                            <div className="grid grid-cols-2 gap-2 text-sm">
-                              <div>
-                                <span className="text-blue-700">Vendor:</span>
-                                <span className="text-blue-900 ml-2">{email.vendor}</span>
-                              </div>
-                              <div>
-                                <span className="text-blue-700">Invoice #:</span>
-                                <span className="text-blue-900 ml-2">{email.invoice_number}</span>
-                              </div>
-                              <div>
-                                <span className="text-blue-700">Total:</span>
-                                <span className="text-blue-900 ml-2">{email.currency} {email.total}</span>
-                              </div>
-                              <div>
-                                <span className="text-blue-700">Confidence:</span>
-                                <span className="text-blue-900 ml-2">{email.confidence_score}%</span>
-                              </div>
-                            </div>
-                          </div>
-                        )}
-                        
-                        {email.error_message && (
-                          <div className="mt-4 bg-red-50 rounded-lg p-4">
-                            <h4 className="text-sm font-medium text-red-900 mb-1">Error Details</h4>
-                            <p className="text-sm text-red-700">{email.error_message}</p>
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                )
-              })
-            )}
-          </div>
-        </div>
-
-        {/* Activity Log */}
+        
+        {/* Content Section */}
         <div className="bg-white rounded-lg border border-gray-200">
           <div className="p-6 border-b border-gray-200">
-            <h2 className="text-lg font-semibold text-gray-900">Activity Log</h2>
-            <p className="text-sm text-gray-500 mt-1">Detailed system activity</p>
+            <h2 className="text-lg font-semibold text-gray-900">
+              {activeView === 'emails' ? 'Emails Received' : 'Individual PDF Processing'}
+            </h2>
+            <p className="text-sm text-gray-500 mt-1">
+              {activeView === 'emails' 
+                ? 'Click on an email to see processing details' 
+                : 'Each PDF processed separately from multi-PDF emails'}
+            </p>
           </div>
           
           {loading ? (
             <div className="flex items-center justify-center py-12">
               <Loader2 className="w-8 h-8 text-gray-400 animate-spin" />
             </div>
-          ) : logs.length === 0 ? (
+          ) : (activeView === 'emails' 
+            ? emails.filter(email => {
+                // Show only original emails (not the split PDF records)
+                const messageId = email.email_message_id || '';
+                const isSplitRecord = messageId.includes('_') && messageId.match(/_\d+$/);
+                return !isSplitRecord;
+              })
+            : emails.filter(email => {
+                // Show only split PDF records
+                const messageId = email.email_message_id || '';
+                const isSplitRecord = messageId.includes('_') && messageId.match(/_\d+$/);
+                return isSplitRecord;
+              })
+          ).length === 0 ? (
             <div className="text-center py-12">
-              <Activity className="w-12 h-12 text-gray-300 mx-auto mb-4" />
-              <p className="text-gray-500">No activity yet</p>
+              <Mail className="w-12 h-12 text-gray-300 mx-auto mb-4" />
+              <p className="text-gray-500">No emails received yet</p>
+              <p className="text-sm text-gray-400 mt-2">
+                Send invoices to <span className="font-mono bg-gray-100 px-2 py-1 rounded">siftmail@agentmail.to</span>
+              </p>
             </div>
           ) : (
-            <div className="divide-y divide-gray-200 max-h-96 overflow-y-auto">
-              {logs.map(log => (
-                <div key={log.id} className="p-4 hover:bg-gray-50">
-                  <div className="flex items-start space-x-3">
-                    <div className="flex-shrink-0 mt-1">
-                      {getTypeIcon(log.type)}
+            <div className="divide-y divide-gray-200">
+              {(activeView === 'emails' 
+                ? emails.filter(email => {
+                    // Show only original emails (not the split PDF records)
+                    // Split PDFs have message_id with suffix like "_0", "_1", etc.
+                    const messageId = email.email_message_id || '';
+                    const isSplitRecord = messageId.includes('_') && messageId.match(/_\d+$/);
+                    return !isSplitRecord;
+                  })
+                : emails.filter(email => {
+                    // Show only split PDF records
+                    const messageId = email.email_message_id || '';
+                    const isSplitRecord = messageId.includes('_') && messageId.match(/_\d+$/);
+                    return isSplitRecord;
+                  })
+              ).map(email => {
+                const isExpanded = expandedEmails.has(email.id)
+                const status = getEmailStatus(email)
+                const StatusIcon = status.icon
+                const emailLogs = logs.filter(log => log.email_id === email.id)
+                
+                return (
+                  <div key={email.id} className="transition-colors hover:bg-gray-50">
+                    {/* Email Header - Clickable */}
+                    <div
+                      className="p-4 cursor-pointer flex items-center space-x-3"
+                      onClick={() => toggleEmailExpansion(email.id)}
+                    >
+                      <div className="flex-shrink-0">
+                        {isExpanded ? (
+                          <ChevronDown className="w-5 h-5 text-gray-400" />
+                        ) : (
+                          <ChevronRight className="w-5 h-5 text-gray-400" />
+                        )}
+                      </div>
+                      
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center space-x-3">
+                          <p className="text-sm font-medium text-gray-900 truncate">
+                            {(() => {
+                              let subject = email.email_subject || 'No subject';
+                              // Remove all 'Fwd: ' prefixes (case insensitive, multiple occurrences)
+                              subject = subject.replace(/^(fwd:\s*)+/gi, '');
+                              // For PDF view, extract just the filename part after ' - '
+                              if (activeView === 'pdfs' && subject.includes(' - ')) {
+                                const parts = subject.split(' - ');
+                                return parts[parts.length - 1];
+                              }
+                              return subject;
+                            })()}
+                          </p>
+                        </div>
+                        <div className="flex items-center space-x-2 mt-1">
+                          <p className="text-xs text-gray-500">
+                            {(() => {
+                              // Handle different email_from formats
+                              const from = email.email_from;
+                              if (!from) return 'Unknown sender';
+                              
+                              // If it's a JSON string array
+                              if (from.startsWith('[{')) {
+                                try {
+                                  const parsed = JSON.parse(from);
+                                  return parsed[0]?.email || 'Unknown sender';
+                                } catch {
+                                  return from;
+                                }
+                              }
+                              
+                              // If it contains angle brackets
+                              if (from.includes('<')) {
+                                return from.split('<')[0].trim();
+                              }
+                              
+                              // Otherwise return as is
+                              return from;
+                            })()}
+                          </p>
+                          <span className="text-xs text-gray-400">•</span>
+                          <p className="text-xs text-gray-500">
+                            {formatTimestamp(email.created_at)}
+                          </p>
+                          {email.attachment_count > 0 && (
+                            <>
+                              <span className="text-xs text-gray-400">•</span>
+                              <div className="flex items-center">
+                                <FileText className="w-3 h-3 text-gray-400 mr-1" />
+                                <span className="text-xs text-gray-500">{email.attachment_count}</span>
+                              </div>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                      
+                      <div className="flex items-center space-x-3">
+                        <span 
+                          className={`px-2.5 py-1 rounded-full text-xs font-medium ${status.color}`}
+                          title={email.error_message || (status.label === 'Failed' ? 'Processing failed' : '')}
+                        >
+                          {status.label}
+                        </span>
+                        <StatusIcon 
+                          className={`w-5 h-5 ${
+                            status.label === 'Processing' ? 'text-blue-500 animate-spin' : 
+                            status.label === 'Completed' ? 'text-green-500' :
+                            status.label === 'Failed' ? 'text-red-500' :
+                            'text-gray-400'
+                          }`}
+                          title={email.error_message || ''}
+                        />
+                      </div>
                     </div>
-                    <div className="flex-1">
-                      <p className="text-sm text-gray-900">{log.message}</p>
-                      <p className="text-xs text-gray-500 mt-1">
-                        {log.created_at ? format(new Date(log.created_at), 'MMM d, yyyy HH:mm:ss') : 'Unknown time'}
-                      </p>
-                    </div>
-                    <div className="flex-shrink-0">
-                      {getStatusIcon(log.status)}
-                    </div>
+                    
+                    {/* Expanded Details */}
+                    {isExpanded && (
+                      <div className="px-4 pb-4 pl-12 border-t border-gray-100">
+                        <div className="mt-4">
+                          {/* Processing Timeline */}
+                          {emailLogs.length > 0 && (
+                            <div className="bg-gray-50 rounded-lg p-4">
+                              <h4 className="text-xs font-semibold text-gray-700 uppercase tracking-wider mb-3">
+                                Processing Timeline ({emailLogs.length} events)
+                              </h4>
+                              <div className="space-y-3 max-h-96 overflow-y-auto pr-2">
+                                {emailLogs.map(log => (
+                                  <div key={log.id} className="flex items-start space-x-3">
+                                    <div className="flex-shrink-0 mt-0.5">
+                                      {getLogIcon(log.event_type)}
+                                    </div>
+                                    <div className="flex-1 min-w-0">
+                                      <p className="text-sm text-gray-700">{log.message}</p>
+                                      <p className="text-xs text-gray-400 mt-0.5">
+                                        {format(new Date(log.created_at), 'HH:mm:ss.SSS')}
+                                      </p>
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+                          
+                          {/* Extracted Data */}
+                          {email.extracted_data && email.vendor && (
+                            <div className="mt-4 bg-blue-50 rounded-lg p-4">
+                              <h4 className="text-xs font-semibold text-blue-900 uppercase tracking-wider mb-3">
+                                Extracted Invoice Data
+                              </h4>
+                              <div className="grid grid-cols-2 gap-3 text-sm">
+                                <div>
+                                  <span className="text-blue-600 text-xs">Vendor</span>
+                                  <p className="text-blue-900 font-medium">{email.vendor}</p>
+                                </div>
+                                <div>
+                                  <span className="text-blue-600 text-xs">Total</span>
+                                  <p className="text-blue-900 font-medium">
+                                    {email.currency} {email.total}
+                                  </p>
+                                </div>
+                                {email.invoice_number && (
+                                  <div>
+                                    <span className="text-blue-600 text-xs">Invoice #</span>
+                                    <p className="text-blue-900 font-medium">{email.invoice_number}</p>
+                                  </div>
+                                )}
+                                <div>
+                                  <span className="text-blue-600 text-xs">Confidence</span>
+                                  <p className="text-blue-900 font-medium">{email.confidence_score}%</p>
+                                </div>
+                              </div>
+                            </div>
+                          )}
+                          
+                          {/* Error Message - ONLY for actual processing failures */}
+                          {email.error_message && email.processing_status === 'failed' && (
+                            <div className="mt-4 bg-red-50 rounded-lg p-4">
+                              <h4 className="text-xs font-semibold text-red-900 uppercase tracking-wider mb-2">
+                                Error Details
+                              </h4>
+                              <p className="text-sm text-red-700">{email.error_message}</p>
+                            </div>
+                          )}
+                          
+                          {/* Confidence Explanation - show different styles based on missing field count */}
+                          {email.processing_status === 'completed' && email.confidence_explanation && (() => {
+                            // Count how many important fields are missing
+                            const missingFields = [];
+                            if (!email.account_number) missingFields.push('account number');
+                            if (!email.bank) missingFields.push('bank');
+                            if (!email.sort_code) missingFields.push('sort code');
+                            if (!email.swift_code) missingFields.push('SWIFT code');
+                            if (!email.description) missingFields.push('description');
+                            if (!email.invoice_date) missingFields.push('invoice date');
+                            if (!email.due_date) missingFields.push('due date');
+                            
+                            const missingCount = missingFields.length;
+                            
+                            // Show note if any fields are missing
+                            if (missingCount > 0) {
+                              // Many missing fields (>3) - amber warning
+                              if (missingCount > 3) {
+                                return (
+                                  <div className="mt-4 bg-amber-50 rounded-lg p-4">
+                                    <h4 className="text-xs font-semibold text-amber-700 uppercase tracking-wider mb-2">
+                                      Multiple fields couldn't be extracted ({missingCount} missing)
+                                    </h4>
+                                    <p className="text-sm text-amber-600">{email.confidence_explanation}</p>
+                                    <p className="text-xs text-amber-500 mt-2">Missing: {missingFields.join(', ')}</p>
+                                  </div>
+                                );
+                              }
+                              // Few missing fields (1-3) - subtle gray note
+                              else {
+                                return (
+                                  <div className="mt-4 bg-gray-50 rounded-lg p-4">
+                                    <h4 className="text-xs font-semibold text-gray-600 uppercase tracking-wider mb-2">
+                                      Note: {missingFields.join(', ')} not found
+                                    </h4>
+                                    <p className="text-sm text-gray-500">{email.confidence_explanation}</p>
+                                  </div>
+                                );
+                              }
+                            }
+                            return null;
+                          })()}
+                        </div>
+                      </div>
+                    )}
                   </div>
-                </div>
-              ))}
+                )
+              })}
             </div>
           )}
         </div>

@@ -1,5 +1,44 @@
 # Changelog
 
+## [1.4.0] - 2025-08-12
+
+### Added
+- **Mistral OCR Integration**: Premium OCR extraction for high accuracy
+  - Process up to 1000 pages per PDF
+  - Cost-effective at $0.001 per page
+  - Automatic fallback to Anthropic/OpenAI if OCR fails
+  - Retry logic for temporary service unavailability
+- **Enhanced Banking Field Extraction**:
+  - Vendor bank account numbers (8-digit format)
+  - UK sort codes (XX-XX-XX format)
+  - SWIFT/BIC codes for international transfers
+  - Customer reference numbers
+- **AI-Generated Invoice Descriptions**: Automatic generation of meaningful descriptions based on invoice contents
+- **Smarter Confidence Explanations**:
+  - Separate `confidence_explanation` field (not error message)
+  - Three-tier visual feedback system:
+    - Red: Actual processing failures
+    - Amber: Many missing fields (>3)
+    - Gray: Few missing fields (1-3) with explanations
+  - Clear distinction between errors and missing optional fields
+- **Database Field Changes**:
+  - Removed `project` column
+  - Added `description` column for AI-generated descriptions
+  - Added `confidence_explanation` field
+  - Added `swift_code` field
+
+### Changed
+- **Primary AI Provider**: Mistral OCR now primary, with Anthropic as secondary
+- **Error Handling**: `error_message` field now only contains actual errors
+- **UI Improvements**:
+  - ConfigurableTable shows appropriate tooltips based on error vs explanation
+  - Logs page shows different colored boxes for errors vs missing fields
+  - Better visual hierarchy for issue severity
+
+### Fixed
+- **Account Number Extraction**: Now correctly extracts vendor's bank account (not customer reference)
+- **Confidence Display**: Shows explanations without red error styling for successful extractions
+
 ## [1.3.0] - 2025-08-10
 
 ### Added

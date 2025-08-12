@@ -402,6 +402,16 @@ export const extractInvoiceFromPDF = async (pdfBuffer, aiConfig = {}) => {
     
     const extractedData = JSON.parse(jsonMatch[0]);
     
+    // Calculate cost FIRST (Claude 3.5 Sonnet pricing as of 2024)
+    const inputTokens = response.usage?.input_tokens || 0;
+    const outputTokens = response.usage?.output_tokens || 0;
+    const totalTokens = inputTokens + outputTokens;
+    
+    // Claude 3.5 Sonnet: $3 per million input tokens, $15 per million output tokens
+    const inputCost = (inputTokens / 1000000) * 3.00;
+    const outputCost = (outputTokens / 1000000) * 15.00;
+    const totalCost = inputCost + outputCost;
+    
     // Check if multiple invoices were found in the single PDF
     if (extractedData.multiple_invoices && extractedData.invoices) {
       console.log(`📄 Found ${extractedData.invoice_count} invoices in single PDF`);
@@ -443,16 +453,6 @@ export const extractInvoiceFromPDF = async (pdfBuffer, aiConfig = {}) => {
     // Single invoice case (original logic)
     const normalizedData = normalizeExtractedData(extractedData);
     const confidenceResult = calculateConfidence(normalizedData);
-    
-    // Calculate cost (Claude 3.5 Sonnet pricing as of 2024)
-    const inputTokens = response.usage?.input_tokens || 0;
-    const outputTokens = response.usage?.output_tokens || 0;
-    const totalTokens = inputTokens + outputTokens;
-    
-    // Claude 3.5 Sonnet: $3 per million input tokens, $15 per million output tokens
-    const inputCost = (inputTokens / 1000000) * 3.00;
-    const outputCost = (outputTokens / 1000000) * 15.00;
-    const totalCost = inputCost + outputCost;
     
     console.log('✅ Anthropic PDF extraction complete. Confidence:', confidenceResult.score + '%');
     console.log('📊 Token Usage:');
