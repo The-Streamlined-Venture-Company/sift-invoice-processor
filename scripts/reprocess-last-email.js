@@ -1,183 +1,149 @@
-import dotenv from 'dotenv';
-import { createClient } from '@supabase/supabase-js';
 import fetch from 'node-fetch';
-import { extractInvoiceFromPDF } from '../src/services/anthropicService.js';
+import dotenv from 'dotenv';
+import { supabase } from '../src/utils/supabaseServer.js';
+import { processWithMistralOCR } from '../src/services/mistralOCRService.js';
+import { fetchAttachment } from '../src/services/agentmailService.js';
 
 dotenv.config();
 
-const supabase = createClient(
-  process.env.SUPABASE_URL,
-  process.env.SUPABASE_SERVICE_KEY
-);
-
-const AGENTMAIL_API_KEY = process.env.AGENTMAIL_API_KEY;
+const INBOX_ID = 'siftmail@agentmail.to';
 
 async function reprocessLastEmail() {
-  console.log('🔄 Reprocessing last email (Erbay invoice)...\n');
+  console.log('Finding last processed email...');
   
-  // The API actually wants the FULL email address as the inbox_id
-  const inboxId = 'siftmail@agentmail.to';
+  // Get the last email from database
+  const { data: lastEmail, error } = await supabase
+    .from('processed_emails')
+    .select('*')
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .single();
+    
+  if (error || !lastEmail) {
+    console.error('Failed to get last email:', error);
+    return;
+  }
   
-  // Get the list of messages
-  const messagesUrl = `https://api.agentmail.to/v0/inboxes/${inboxId}/messages`;
+  console.log('Last email:', lastEmail.email_subject);
+  console.log('Status:', lastEmail.processing_status);
+  console.log('Current account_number:', lastEmail.account_number || 'NULL');
+  console.log('Current bank:', lastEmail.bank || 'NULL');
   
-  console.log(`📧 Fetching messages from: ${messagesUrl}`);
-  
-  const messagesResponse = await fetch(messagesUrl, {
+  // Find the thread in AgentMail
+  const response = await fetch(`https://api.agentmail.to/v0/inboxes/${INBOX_ID}/threads`, {
     headers: {
-      'Authorization': `Bearer ${AGENTMAIL_API_KEY}`,
+      'Authorization': `Bearer ${process.env.AGENTMAIL_API_KEY}`,
       'Accept': 'application/json'
     }
   });
   
-  if (!messagesResponse.ok) {
-    console.error('Failed to fetch messages:', messagesResponse.status, messagesResponse.statusText);
-    return;
-  }
+  const data = await response.json();
+  const threads = data.threads || [];
   
-  const messagesData = await messagesResponse.json();
-  console.log(`Found ${messagesData.messages?.length || 0} messages\n`);
-  
-  // Find the Erbay email - should be one of the most recent
-  const erbayMessage = messagesData.messages?.find(msg => 
-    msg.subject?.includes('Erbay') || 
-    msg.snippet?.includes('Erbay')
+  // Find the matching thread
+  const targetThread = threads.find(t => 
+    t.subject === lastEmail.email_subject ||
+    t.subject?.includes('Rentokil')
   );
   
-  if (!erbayMessage) {
-    console.log('Available messages:');
-    messagesData.messages?.slice(0, 5).forEach(m => {
-      console.log(`  - ${m.subject || 'No subject'}`);
-    });
-    console.error('\n❌ Could not find Erbay email');
+  if (!targetThread) {
+    console.log('Thread not found in AgentMail');
     return;
   }
   
-  console.log('✅ Found Erbay message:');
-  console.log('   Subject:', erbayMessage.subject);
-  console.log('   Message ID:', erbayMessage.message_id);
-  console.log('   Thread ID:', erbayMessage.thread_id);
-  console.log('   From:', erbayMessage.from?.[0]?.email || erbayMessage.from || 'Unknown');
-  console.log('   Timestamp:', erbayMessage.timestamp);
-  console.log('   Attachments:', erbayMessage.attachments?.length || 0);
+  console.log('\nFound thread:', targetThread.subject);
+  console.log('Thread ID:', targetThread.thread_id);
   
-  // Process attachments
-  let extractedData = null;
+  // Get full thread with messages
+  const fullThreadResponse = await fetch(`https://api.agentmail.to/v0/inboxes/${INBOX_ID}/threads/${targetThread.thread_id}`, {
+    headers: {
+      'Authorization': `Bearer ${process.env.AGENTMAIL_API_KEY}`,
+      'Accept': 'application/json'
+    }
+  });
   
-  if (erbayMessage.attachments?.length > 0) {
-    for (const attachment of erbayMessage.attachments) {
-      // Skip non-Erbay PDFs
-      if (!attachment.filename?.toLowerCase().includes('erbay')) {
-        continue;
-      }
+  const fullThread = await fullThreadResponse.json();
+  
+  // Get the first message with attachments
+  const messageWithAttachment = fullThread.messages?.find(m => m.attachments?.length > 0);
+  
+  if (messageWithAttachment && messageWithAttachment.attachments?.length > 0) {
+    const attachment = messageWithAttachment.attachments[0];
+    console.log('Found attachment:', attachment.filename, '(' + (attachment.size / 1024 / 1024).toFixed(2) + ' MB)');
+    
+    // Download the attachment
+    console.log('Downloading attachment...');
+    const attachmentData = await fetchAttachment(
+      INBOX_ID,
+      targetThread.thread_id,
+      attachment.attachment_id
+    );
+    
+    const buffer = attachmentData.buffer;
+    
+    // Process with updated Mistral OCR
+    console.log('\n=== Reprocessing with Updated Mistral OCR ===');
+    
+    const result = await processWithMistralOCR(buffer, attachment.filename);
+    
+    // Save raw OCR text for examination
+    if (result.rawText) {
+      await import('fs/promises').then(async fs => {
+        await fs.default.writeFile('rentokil_ocr_text.txt', result.rawText);
+        console.log('Saved OCR text to rentokil_ocr_text.txt');
+      });
+    }
+    
+    console.log('\nResult summary:');
+    console.log('Success:', result.success);
+    console.log('Invoices found:', result.invoices?.length || 0);
+    
+    if (result.invoices && result.invoices.length > 0) {
+      console.log('\n📊 Invoice details with NEW prompts:');
+      result.invoices.forEach((inv, i) => {
+        console.log(`\nInvoice ${i + 1}:`);
+        console.log('  Vendor:', inv.vendor_name || inv.vendor || 'MISSING');
+        console.log('  Invoice #:', inv.invoice_number || 'MISSING');
+        console.log('  Total:', inv.total_amount || inv.total || 'MISSING');
+        console.log('  Date:', inv.invoice_date || 'MISSING');
+        console.log('  🏦 BANK ACCOUNT:', inv.bank_account_number || inv.account_number || 'MISSING');
+        console.log('  Bank Name:', inv.bank_name || 'MISSING');
+        console.log('  Sort Code:', inv.sort_code || 'NULL');
+        console.log('  SWIFT:', inv.swift_code || 'NULL');
+        console.log('  Description:', inv.description || 'MISSING');
+        
+        // Check if we found the bank account this time
+        if (inv.bank_account_number && inv.bank_account_number !== 'NOTFOUND') {
+          console.log('  ✅ SUCCESS: Found bank account number!');
+        } else if (!lastEmail.account_number && inv.bank_account_number === 'NOTFOUND') {
+          console.log('  ⚠️ Still no bank account found - may not be present in document');
+        }
+      });
       
-      if (attachment.content_type === 'application/pdf' || attachment.filename?.endsWith('.pdf')) {
-        console.log(`\n📄 Processing PDF: ${attachment.filename}`);
-        console.log('   Attachment ID:', attachment.attachment_id);
-        console.log('   Size:', attachment.size, 'bytes');
+      // Update the database with new results if we found bank account
+      if (result.invoices[0]?.bank_account_number && result.invoices[0].bank_account_number !== 'NOTFOUND') {
+        console.log('\n📝 Updating database with new bank account information...');
         
-        // Fetch the attachment using the message endpoint
-        const attachmentUrl = `https://api.agentmail.to/v0/inboxes/${inboxId}/messages/${erbayMessage.message_id}/attachments/${attachment.attachment_id}`;
-        console.log('   Fetching from:', attachmentUrl);
-        
-        const attachmentResponse = await fetch(attachmentUrl, {
-          headers: {
-            'Authorization': `Bearer ${AGENTMAIL_API_KEY}`
-          },
-          redirect: 'follow' // Follow redirects
-        });
-        
-        if (!attachmentResponse.ok) {
-          console.error('   ❌ Failed to fetch attachment:', attachmentResponse.status);
-          continue;
+        const { error: updateError } = await supabase
+          .from('processed_emails')
+          .update({
+            account_number: result.invoices[0].bank_account_number,
+            bank: result.invoices[0].bank_name !== 'NOTFOUND' ? result.invoices[0].bank_name : lastEmail.bank,
+            sort_code: result.invoices[0].sort_code,
+            swift_code: result.invoices[0].swift_code,
+            description: result.invoices[0].description
+          })
+          .eq('id', lastEmail.id);
+          
+        if (updateError) {
+          console.error('Failed to update database:', updateError);
+        } else {
+          console.log('✅ Database updated successfully!');
         }
-        
-        const buffer = await attachmentResponse.buffer();
-        console.log('   ✅ Downloaded:', buffer.length, 'bytes');
-        
-        // Get client's custom fields
-        const { data: client } = await supabase
-          .from('clients')
-          .select('custom_fields')
-          .limit(1)
-          .single();
-        
-        const aiConfig = {
-          custom_fields: client?.custom_fields || []
-        };
-        
-        // Extract invoice data with AI
-        console.log('\n🤖 Extracting invoice data with AI...');
-        
-        extractedData = await extractInvoiceFromPDF(
-          buffer,  // Pass the buffer directly
-          aiConfig
-        );
-        
-        console.log('\n📊 Extracted Data:');
-        console.log('   Vendor:', extractedData.data?.vendor || extractedData.vendor);
-        console.log('   Invoice #:', extractedData.data?.invoice_number || extractedData.invoice_number);
-        console.log('   Date:', extractedData.data?.date || extractedData.date);
-        console.log('   Due Date:', extractedData.data?.due_date || extractedData.due_date);
-        console.log('   Subtotal:', extractedData.data?.subtotal || extractedData.subtotal);
-        console.log('   Tax:', extractedData.data?.tax || extractedData.tax);
-        console.log('   Total:', extractedData.data?.total || extractedData.total, extractedData.data?.currency || extractedData.currency);
-        console.log('   Confidence:', extractedData.confidence, '%');
-        
-        // Also check for custom fields
-        if (extractedData.country) {
-          console.log('   Country (Custom Field):', extractedData.country);
-        }
-        
-        break; // Process only first PDF
       }
     }
-  }
-  
-  if (!extractedData) {
-    console.error('❌ No PDF attachments found or could not extract data');
-    return;
-  }
-  
-  // Store in database
-  console.log('\n💾 Saving to database...');
-  
-  // Get client ID
-  const { data: client } = await supabase
-    .from('clients')
-    .select('id')
-    .limit(1)
-    .single();
-  
-  // Create new processed email record
-  const { data: newEmail, error: insertError } = await supabase
-    .from('processed_emails')
-    .insert({
-      client_id: client?.id,
-      email_subject: erbayMessage.subject,
-      email_from: JSON.stringify(erbayMessage.from || []),
-      email_to: JSON.stringify(erbayMessage.to || []),
-      email_body: erbayMessage.text || erbayMessage.html || erbayMessage.snippet,
-      attachments: erbayMessage.attachments?.map(a => ({
-        filename: a.filename,
-        mimetype: a.content_type,
-        size: a.size
-      })),
-      extracted_data: extractedData,
-      processing_status: extractedData.confidence >= 85 ? 'completed' : 'low_confidence',
-      confidence_score: extractedData.confidence,
-      processed_at: new Date().toISOString()
-    })
-    .select()
-    .single();
-  
-  if (insertError) {
-    console.error('❌ Failed to save:', insertError);
   } else {
-    console.log('\n✅ Successfully processed and saved email!');
-    console.log('   Record ID:', newEmail.id);
-    console.log('   Status:', newEmail.processing_status);
-    console.log('   You can now view it in the dashboard at http://localhost:5177');
+    console.log('No attachments found in thread');
   }
 }
 

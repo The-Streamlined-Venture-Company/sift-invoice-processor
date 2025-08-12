@@ -1,8 +1,8 @@
 import { supabase } from '../utils/supabaseServer.js';
-import { extractInvoiceData } from './openaiService.js';
-import { extractInvoiceFromPDF, extractInvoiceFromMultiplePDFs } from './anthropicService.js';
+// Removed OpenAI and Anthropic imports - using only Mistral
+import { processWithMistralOCR } from './mistralOCRService.js';
 import { addToGoogleSheet } from './googleSheetsService.js';
-import { convertPDFToImages } from './pdfConverter.js';
+// Removed convertPDFToImages - only using Mistral OCR
 import { logProcessingEvent, EventTypes } from './loggingService.js';
 import { extractInvoiceFiles, isZipFile, getZipInfo } from '../utils/zipHandler.js';
 
@@ -86,8 +86,8 @@ const processEmailAsync = async (emailId, emailData, client) => {
     let documentImages = [];
     let pdfAttachments = [];
 
-    // Check if we should use Anthropic for PDFs
-    const useAnthropicForPDFs = process.env.USE_ANTHROPIC_FOR_PDFS === 'true';
+    // Always use Mistral OCR for PDFs
+    const useMistralOCR = true;
     
     // CRITICAL: Check if attachments exist and are properly loaded
     if (!emailData.attachments || emailData.attachments.length === 0) {
@@ -103,7 +103,23 @@ const processEmailAsync = async (emailId, emailData, client) => {
       );
       
       if (hasInvoiceKeyword) {
-        throw new Error(`Expected invoice attachments but none were provided. Subject: ${emailData.subject}`);
+        // Mark as failed with clear error message
+        await supabase
+          .from('processed_emails')
+          .update({
+            processing_status: 'failed',
+            error_message: 'No attachments found. Invoice emails require PDF attachments.'
+          })
+          .eq('id', emailId);
+          
+        await logProcessingEvent(
+          emailId,
+          EventTypes.PROCESSING_FAILED,
+          'No attachments found in invoice email',
+          { subject: emailData.subject }
+        );
+        
+        return; // Exit early
       }
     }
     
@@ -178,11 +194,13 @@ const processEmailAsync = async (emailId, emailData, client) => {
 
     for (const attachment of processedAttachments) {
       if (attachment.mimetype === 'application/pdf') {
-        if (useAnthropicForPDFs) {
-          // Store PDF for direct Anthropic processing
+        // Always use Mistral OCR for PDFs  
+        {
+          // Store PDF for direct processing (Mistral OCR or Anthropic)
           pdfAttachments.push(attachment);
           const fromZipNote = attachment.fromZip ? ` (from ${attachment.fromZip})` : '';
-          console.log(`📄 PDF queued for Anthropic: ${attachment.filename}${fromZipNote}`);
+          const provider = 'Sift AI';
+          console.log(`📄 PDF queued for ${provider}: ${attachment.filename}${fromZipNote}`);
           await logProcessingEvent(
             emailId,
             EventTypes.PDF_DETECTED,
@@ -190,21 +208,10 @@ const processEmailAsync = async (emailId, emailData, client) => {
             { 
               filename: attachment.filename, 
               size: attachment.buffer?.length,
-              fromZip: attachment.fromZip 
+              fromZip: attachment.fromZip,
+              provider: provider
             }
           );
-        } else {
-          // Convert PDF to images for GPT-4o processing
-          console.log(`Converting PDF to images: ${attachment.filename}`);
-          try {
-            const pdfImages = await convertPDFToImages(attachment.buffer);
-            documentImages.push(...pdfImages);
-            console.log(`✅ Converted ${attachment.filename} to ${pdfImages.length} image(s)`);
-          } catch (error) {
-            console.error(`Failed to convert PDF ${attachment.filename}:`, error);
-            // Fallback to text extraction
-            documentText += `[PDF: ${attachment.filename} - conversion failed]\n`;
-          }
         }
       } else if (attachment.mimetype.startsWith('image/')) {
         documentImages.push({
@@ -240,39 +247,211 @@ const processEmailAsync = async (emailId, emailData, client) => {
     let extractedData;
     
     // Multi-layer fallback system for maximum reliability
-    if (pdfAttachments.length > 0 && useAnthropicForPDFs) {
-      console.log(`🎯 Primary: Anthropic for direct PDF processing (${pdfAttachments.length} PDFs)`);
+    if (pdfAttachments.length > 0) {
+      console.log(`🎯 Processing ${pdfAttachments.length} PDFs with Sift AI`);
       
       try {
+        // Process all PDFs with Mistral OCR
+        let totalUsage = {
+          ocrPages: 0,
+          ocrCost: 0,
+          extractionTokens: 0,
+          extractionCost: 0,
+          totalCost: 0
+        };
+        
         if (pdfAttachments.length === 1) {
-          // Single PDF - process it directly
+          // Single PDF
           await logProcessingEvent(
             emailId,
             EventTypes.AI_PROCESSING_STARTED,
-            'Processing single PDF with Anthropic',
+            'Processing PDF with Sift AI',
             { filename: pdfAttachments[0].filename }
           );
-          extractedData = await extractInvoiceFromPDF(
-            pdfAttachments[0].buffer,
-            enhancedAiConfig
+          
+          const ocrResult = await processWithMistralOCR(
+            pdfAttachments[0].buffer, 
+            pdfAttachments[0].filename,
+            {
+              customFields: enhancedAiConfig.custom_fields
+            }
           );
+          
+          // Track usage for single PDF
+          if (ocrResult.usage) {
+            totalUsage = ocrResult.usage;
+          }
+          
+          // Convert Mistral OCR result to expected format
+          if (ocrResult.success && ocrResult.invoices && ocrResult.invoices.length > 0) {
+            if (ocrResult.invoices.length === 1) {
+              // Single invoice - normalize field names
+              const invoice = ocrResult.invoices[0];
+              extractedData = {
+                data: {
+                  ...invoice,
+                  vendor: invoice.vendor || invoice.vendor_name,
+                  total: invoice.total || invoice.total_amount,
+                  invoice_date: invoice.invoice_date,
+                  invoice_number: invoice.invoice_number,
+                  account_number: (invoice.bank_account_number !== 'NOTFOUND' ? invoice.bank_account_number : (invoice.account_number !== 'NOTFOUND' ? invoice.account_number : null)),
+                  bank: invoice.bank_name !== 'NOTFOUND' ? invoice.bank_name : (invoice.bank !== 'NOTFOUND' ? invoice.bank : null),
+                  sort_code: invoice.sort_code || null,
+                  swift_code: invoice.swift_code || null,
+                  customer_reference: invoice.customer_reference || null,
+                  country: invoice.country || null,
+                  description: invoice.description || null
+                },
+                confidence: invoice.confidence || 95,
+                confidence_explanation: invoice.confidence_explanation || 'Extracted with Sift AI Premium',
+                model: 'mistral-ocr-latest',
+                method: 'ocr'
+              };
+            } else {
+              // Multiple invoices detected
+              extractedData = {
+                multiple_invoices: true,
+                invoice_count: ocrResult.invoices.length,
+                invoices: ocrResult.invoices.map(inv => ({
+                  filename: `Invoice_${inv.invoice_number || 'Unknown'}`,
+                  data: {
+                    ...inv,
+                    vendor: inv.vendor || inv.vendor_name,
+                    total: inv.total || inv.total_amount,
+                    account_number: (inv.bank_account_number !== 'NOTFOUND' ? inv.bank_account_number : (inv.account_number !== 'NOTFOUND' ? inv.account_number : null)),
+                    bank: inv.bank_name !== 'NOTFOUND' ? inv.bank_name : (inv.bank !== 'NOTFOUND' ? inv.bank : null),
+                    sort_code: inv.sort_code || null,
+                    swift_code: inv.swift_code || null,
+                    country: inv.country || null,
+                    description: inv.description || null
+                  },
+                  confidence: inv.confidence || 95,
+                  confidence_explanation: inv.confidence_explanation || 'Extracted with Sift AI Premium'
+                }))
+              };
+            }
+          } else {
+            // No invoices found - this is not necessarily an error
+            console.log('⚠️ No invoices detected in this document');
+            extractedData = {
+              data: {
+                message: 'No invoices found in document',
+                document_type: 'Non-invoice document'
+              },
+              confidence: 0,
+              confidence_explanation: 'Document does not appear to contain invoice data',
+              no_invoices_found: true
+            };
+          }
         } else {
-          // Multiple PDFs - let Anthropic process ALL invoices
+          // Multiple PDFs - process each
           await logProcessingEvent(
             emailId,
             EventTypes.AI_PROCESSING_STARTED,
-            `Processing ${pdfAttachments.length} PDFs with Anthropic`,
+            `Processing ${pdfAttachments.length} PDFs with Sift AI`,
             { files: pdfAttachments.map(p => p.filename) }
           );
-          extractedData = await extractInvoiceFromMultiplePDFs(
-            pdfAttachments,
-            enhancedAiConfig
-          );
+          
+          const allInvoices = [];
+          
+          for (const pdf of pdfAttachments) {
+            const ocrResult = await processWithMistralOCR(
+              pdf.buffer,
+              pdf.filename,
+              {
+                customFields: enhancedAiConfig.custom_fields
+              }
+            );
+            
+            if (ocrResult.success && ocrResult.invoices) {
+              ocrResult.invoices.forEach(inv => {
+                allInvoices.push({
+                  filename: pdf.filename,
+                  data: {
+                    ...inv,
+                    vendor: inv.vendor || inv.vendor_name,
+                    total: inv.total || inv.total_amount,
+                    account_number: (inv.bank_account_number !== 'NOTFOUND' ? inv.bank_account_number : (inv.account_number !== 'NOTFOUND' ? inv.account_number : null)),
+                    bank: inv.bank_name !== 'NOTFOUND' ? inv.bank_name : (inv.bank !== 'NOTFOUND' ? inv.bank : null),
+                    sort_code: inv.sort_code || null,
+                    swift_code: inv.swift_code || null,
+                    country: inv.country || null,
+                    description: inv.description || null
+                  },
+                  confidence: inv.confidence || 95,
+                  confidence_explanation: inv.confidence_explanation || 'Extracted with Sift AI Premium'
+                });
+              });
+              
+              // Accumulate usage stats
+              if (ocrResult.usage) {
+                totalUsage.ocrPages += ocrResult.usage.ocrPages || 0;
+                totalUsage.ocrCost += ocrResult.usage.ocrCost || 0;
+                totalUsage.extractionTokens += ocrResult.usage.extractionTokens || 0;
+                totalUsage.extractionCost += ocrResult.usage.extractionCost || 0;
+                totalUsage.totalCost += ocrResult.usage.totalCost || 0;
+              }
+            }
+          }
+          
+          if (allInvoices.length > 0) {
+            extractedData = {
+              multiple_invoices: true,
+              invoice_count: allInvoices.length,
+              invoices: allInvoices
+            };
+          } else {
+            // No invoices found in any PDFs
+            console.log('⚠️ No invoices detected in any of the PDFs');
+            extractedData = {
+              data: {
+                message: 'No invoices found in documents',
+                document_type: 'Non-invoice documents'
+              },
+              confidence: 0,
+              confidence_explanation: 'Documents do not appear to contain invoice data',
+              no_invoices_found: true
+            };
+          }
+          
+          // Log total cost for all PDFs
+          if (totalUsage.totalCost > 0) {
+            console.log('💰 Total Processing Cost:');
+            console.log(`   OCR: $${totalUsage.ocrCost.toFixed(4)} (${totalUsage.ocrPages} pages)`);
+            console.log(`   Extraction: $${totalUsage.extractionCost.toFixed(4)} (~${totalUsage.extractionTokens} tokens)`);
+            console.log(`   Total: $${totalUsage.totalCost.toFixed(4)}`);
+          }
         }
-        console.log('✅ Anthropic processing successful');
         
-        // Check if we got multiple invoices
-        if (extractedData.multiple_invoices) {
+        console.log('✅ AI processing successful');
+        
+        // Log AI completion
+        await logProcessingEvent(
+          emailId,
+          EventTypes.AI_PROCESSING_COMPLETED,
+          'AI extraction completed',
+          {
+            method: 'ocr',
+            pages: totalUsage.ocrPages,
+            cost: totalUsage.totalCost
+          }
+        );
+        
+        // Log total cost for all processing
+        if (totalUsage.totalCost > 0) {
+          console.log('💰 Processing Cost:');
+          console.log(`   OCR: $${totalUsage.ocrCost.toFixed(4)} (${totalUsage.ocrPages} pages)`);
+          console.log(`   Extraction: $${totalUsage.extractionCost.toFixed(4)} (~${totalUsage.extractionTokens} tokens)`);
+          console.log(`   Total: $${totalUsage.totalCost.toFixed(4)}`);
+        }
+      } catch (mistralError) {
+        console.error('❌ Mistral AI processing failed');
+        console.error('   Error:', mistralError.message);
+        throw new Error(`AI processing failed: ${mistralError.message}`);
+      }
+      
+      // Check if we got multiple invoices
+      if (extractedData && extractedData.multiple_invoices) {
           console.log(`📄 Processing ${extractedData.invoice_count} invoices from the same email`);
           await logProcessingEvent(
             emailId,
@@ -281,7 +460,7 @@ const processEmailAsync = async (emailId, emailData, client) => {
             { 
               invoices: extractedData.invoices.map(i => ({ 
                 filename: i.filename, 
-                vendor: i.data.vendor,
+                vendor: i.data.vendor || i.data.vendor_name,
                 invoice_number: i.data.invoice_number 
               }))
             }
@@ -314,7 +493,19 @@ const processEmailAsync = async (emailId, emailData, client) => {
                   confidence_issues: invoice.confidence_issues
                 },
                 confidence_score: invoice.confidence,
-                processed_at: new Date().toISOString()
+                processed_at: new Date().toISOString(),
+                // Extract top-level fields from invoice data
+                vendor: invoice.data?.vendor || invoice.data?.vendor_name,
+                total: invoice.data?.total || invoice.data?.total_amount,
+                currency: invoice.data?.currency,
+                invoice_number: invoice.data?.invoice_number,
+                invoice_date: invoice.data?.invoice_date,
+                account_number: (invoice.data?.bank_account_number !== 'NOTFOUND' ? invoice.data?.bank_account_number : (invoice.data?.account_number !== 'NOTFOUND' ? invoice.data?.account_number : null)) || invoice.data?.custom_fields?.account_number || null,
+                bank: (invoice.data?.bank_name !== 'NOTFOUND' ? invoice.data?.bank_name : (invoice.data?.bank !== 'NOTFOUND' ? invoice.data?.bank : null)) || invoice.data?.custom_fields?.bank || null,
+                sort_code: invoice.data?.sort_code || invoice.data?.custom_fields?.sort_code || null,
+                swift_code: invoice.data?.swift_code || invoice.data?.custom_fields?.swift_code || null,
+                country: invoice.data?.country || invoice.data?.custom_fields?.country || null,
+                description: invoice.data?.description || invoice.data?.custom_fields?.description || null
               })
               .select()
               .single();
@@ -341,59 +532,77 @@ const processEmailAsync = async (emailId, emailData, client) => {
             })
             .eq('id', emailId);
             
-          return; // Exit early since we've handled all invoices
-        }
-      } catch (anthropicError) {
-        console.log('⚠️ Anthropic failed, falling back to OpenAI Vision...');
-        console.log('   Error:', anthropicError.message);
-        
-        // Fallback: Convert PDFs to images and use OpenAI Vision
-        try {
-          const fallbackImages = [];
-          for (const pdf of pdfAttachments) {
-            console.log(`   Converting ${pdf.filename} to images...`);
-            const pdfImages = await convertPDFToImages(pdf.buffer);
-            fallbackImages.push(...pdfImages);
-          }
-          
-          console.log(`   🖼️ Converted ${pdfAttachments.length} PDFs to ${fallbackImages.length} images`);
-          extractedData = await extractInvoiceData(
-            documentText,
-            fallbackImages,
-            { 
-              ...aiConfig, 
-              model: 'gpt-4o',
-              fallbackUsed: true,
-              fallbackReason: `Anthropic failed: ${anthropicError.message}`
+          // Log completion for multi-invoice processing
+          await logProcessingEvent(
+            emailId,
+            EventTypes.PROCESSING_COMPLETED,
+            `Successfully processed ${extractedData.invoice_count} invoices`,
+            {
+              invoice_count: extractedData.invoice_count,
+              invoices: extractedData.invoices.map(i => ({
+                filename: i.filename,
+                vendor: i.data.vendor || i.data.vendor_name,
+                total: i.data.total || i.data.total_amount,
+                confidence: i.confidence
+              }))
             }
           );
-          console.log('✅ OpenAI Vision fallback successful');
-        } catch (openaiError) {
-          console.error('❌ Both Anthropic and OpenAI failed');
-          throw new Error(`All AI providers failed. Anthropic: ${anthropicError.message}. OpenAI: ${openaiError.message}`);
+            
+          return; // Exit early since we've handled all invoices
         }
-      }
     } else {
-      // Use OpenAI with converted images or text (original path)
-      console.log('🎯 Using OpenAI Vision (Anthropic disabled or no PDFs)');
-      extractedData = await extractInvoiceData(
-        documentText,
-        documentImages,
-        aiConfig
-      );
+      // No PDFs to process - likely just text or images
+      console.log('⚠️ No PDFs found to process');
+      // Return a no-invoice result
+      extractedData = {
+        data: {
+          message: 'No PDF attachments found',
+          document_type: 'Non-PDF document'
+        },
+        confidence: 0,
+        confidence_explanation: 'No PDF documents to process',
+        no_invoices_found: true
+      };
     }
 
+    // Check if we found no invoices (which is OK, not an error)
+    if (extractedData.no_invoices_found) {
+      console.log('📄 Document processed: No invoices found');
+      await supabase
+        .from('processed_emails')
+        .update({
+          extracted_data: extractedData.data,
+          processing_status: 'completed',
+          confidence_score: 0,
+          confidence_explanation: extractedData.confidence_explanation || 'No invoices found in document'
+        })
+        .eq('id', emailId);
+      
+      // Log as completed (not failed)
+      await logProcessingEvent(
+        emailId,
+        EventTypes.PROCESSING_COMPLETED,
+        'Document processed - no invoices found',
+        {
+          document_type: extractedData.data?.document_type || 'Non-invoice document'
+        }
+      );
+      
+      return; // Exit early
+    }
+    
     // CRITICAL: Only mark as completed if we have valid invoice data
     const hasValidInvoiceData = extractedData.data && 
-                                extractedData.data.vendor && 
-                                extractedData.data.total &&
+                                (extractedData.data.vendor || extractedData.data.vendor_name) && 
+                                (extractedData.data.total || extractedData.data.total_amount) &&
                                 extractedData.confidence >= 50; // Minimum 50% confidence
     
     if (!hasValidInvoiceData) {
       console.error('❌ Invalid invoice data extracted:', {
-        vendor: extractedData.data?.vendor,
-        total: extractedData.data?.total,
-        confidence: extractedData.confidence
+        vendor: extractedData.data?.vendor || extractedData.data?.vendor_name,
+        total: extractedData.data?.total || extractedData.data?.total_amount,
+        confidence: extractedData.confidence,
+        raw_data: extractedData.data
       });
       
       await supabase
@@ -406,6 +615,19 @@ const processEmailAsync = async (emailId, emailData, client) => {
         })
         .eq('id', emailId);
       
+      // Log the failure
+      await logProcessingEvent(
+        emailId,
+        EventTypes.PROCESSING_FAILED,
+        'Failed to extract valid invoice data',
+        {
+          vendor: extractedData.data?.vendor || extractedData.data?.vendor_name,
+          total: extractedData.data?.total || extractedData.data?.total_amount,
+          confidence: extractedData.confidence,
+          reason: 'Missing required fields'
+        }
+      );
+      
       throw new Error(`Invoice extraction failed with ${extractedData.confidence}% confidence`);
     }
     
@@ -415,9 +637,35 @@ const processEmailAsync = async (emailId, emailData, client) => {
         extracted_data: extractedData, // Save the full structure including data, confidence, etc.
         processing_status: 'completed',
         confidence_score: extractedData.confidence,
-        error_message: extractedData.confidence < 100 ? extractedData.confidence_explanation : null
+        confidence_explanation: extractedData.confidence < 100 ? extractedData.confidence_explanation : null,
+        // Extract top-level fields from the data
+        vendor: extractedData.data?.vendor || extractedData.data?.vendor_name,
+        total: extractedData.data?.total || extractedData.data?.total_amount,
+        currency: extractedData.data?.currency,
+        invoice_number: extractedData.data?.invoice_number,
+        invoice_date: extractedData.data?.invoice_date,
+        // Check both main fields and custom_fields for these values
+        account_number: (extractedData.data?.bank_account_number !== 'NOTFOUND' ? extractedData.data?.bank_account_number : (extractedData.data?.account_number !== 'NOTFOUND' ? extractedData.data?.account_number : null)) || extractedData.data?.custom_fields?.account_number || null,
+        bank: (extractedData.data?.bank_name !== 'NOTFOUND' ? extractedData.data?.bank_name : (extractedData.data?.bank !== 'NOTFOUND' ? extractedData.data?.bank : null)) || extractedData.data?.custom_fields?.bank || null,
+        sort_code: extractedData.data?.sort_code || extractedData.data?.custom_fields?.sort_code || null,
+        swift_code: extractedData.data?.swift_code || extractedData.data?.custom_fields?.swift_code || null,
+        country: extractedData.data?.country || extractedData.data?.custom_fields?.country || null,
+        description: extractedData.data?.description || extractedData.data?.custom_fields?.description || null
       })
       .eq('id', emailId);
+
+    // Log successful completion
+    await logProcessingEvent(
+      emailId,
+      EventTypes.PROCESSING_COMPLETED,
+      'Invoice processing completed successfully',
+      {
+        vendor: extractedData.data?.vendor || extractedData.data?.vendor_name,
+        total: extractedData.data?.total || extractedData.data?.total_amount,
+        confidence: extractedData.confidence,
+        invoice_number: extractedData.data?.invoice_number
+      }
+    );
 
     if (client.google_sheet_id && extractedData.confidence >= (aiConfig?.confidence_threshold || 85)) {
       await addToGoogleSheet(
@@ -436,7 +684,7 @@ const processEmailAsync = async (emailId, emailData, client) => {
       timestamp: new Date().toISOString(),
       stack: error.stack,
       attachmentCount: emailData?.attachments?.length || 0,
-      useAnthropicForPDFs: process.env.USE_ANTHROPIC_FOR_PDFS === 'true',
+      useSecondaryAI: process.env.USE_ANTHROPIC_FOR_PDFS === 'true',
       fallbackUsed: error.message?.includes('Fallback') || false
     };
     
@@ -448,6 +696,14 @@ const processEmailAsync = async (emailId, emailData, client) => {
         error_message: error.message
       })
       .eq('id', emailId);
+      
+    // Log the error
+    await logProcessingEvent(
+      emailId,
+      EventTypes.PROCESSING_FAILED,
+      'Processing failed with error',
+      errorDetails
+    );
       
     // Log to help with debugging
     console.error('📧 Failed email details:', {

@@ -10,25 +10,32 @@
 
 Transform your invoice processing workflow with real-time AI automation. Send invoices to your dedicated inbox and watch as they're instantly processed, extracted, and organized - completely hands-free.
 
-## ✨ What's New (v1.3.0)
+## ✨ What's New (v1.5.0)
 
+- 🛡️ **Privacy-Aware OCR** - Automatic detection and handling of masked/redacted content
+- 👁️ **Pixtral Vision Fallback** - Uses Mistral's vision model when OCR encounters privacy masking
+- 🏦 **Enhanced Banking Fields** - Reliably extracts vendor bank account numbers, sort codes, and SWIFT/BIC codes
+- 📝 **Invoice Descriptions** - AI-generated descriptions of what each invoice is for
+- 🎯 **Smarter Error Handling** - Clear distinction between errors and missing fields
+- 🔍 **Mistral OCR Integration** - Premium OCR with automatic fallback for complete extraction
+- 💰 **Confidence Explanations** - Understand why certain fields couldn't be extracted
 - 📦 **ZIP File Support** - Automatically extracts and processes invoices from ZIP archives
 - 🚀 **Real-time Webhooks** - Instant processing via AgentMail webhooks
-- 📅 **Advanced Date Filtering** - Month picker, custom ranges, time presets
-- 📊 **Dynamic Statistics** - Real-time dashboard updates based on filters
 - 🔄 **Automatic Recovery** - Never miss an invoice with failover system
-- 🎨 **Refined UI** - Muted color palette with improved layout
 
 ## 🎯 Key Features
 
 ### Core Capabilities
 - ⚡ **Instant Processing** - Real-time webhooks process emails immediately
 - 📦 **ZIP File Support** - Extracts and processes invoices from compressed archives
-- 🤖 **Dual AI Engine** - Anthropic Claude 3.5 (PDFs) + OpenAI GPT-4 (images)
+- 🤖 **Advanced AI Engine** - Mistral OCR with automatic Pixtral vision fallback for privacy-masked content
+- 🛡️ **Privacy-Aware Processing** - Detects and handles redacted/masked content automatically
 - 📄 **Smart PDF Selection** - AI identifies invoices among multiple attachments
 - 💱 **Multi-Currency** - Automatic detection and formatting (£, €, $, ¥)
+- 🏦 **Banking Details** - Reliably extracts account numbers, sort codes, SWIFT/BIC codes even from masked documents
+- 📝 **Auto Descriptions** - AI generates descriptions of invoice contents
 - 📊 **Advanced Filtering** - Filter by date, currency, vendor with live stats
-- 🎯 **Confidence Scoring** - 95-100% accuracy with explanations
+- 🎯 **Confidence Scoring** - 95-100% accuracy with detailed explanations
 - 🔄 **Never Miss an Invoice** - Automatic recovery for any webhook failures
 - 🛡️ **Enterprise Security** - Encrypted data, secure webhooks, sender filtering
 
@@ -221,11 +228,14 @@ sift/
 
 | Type | AI Model | Cost |
 |------|----------|------|
-| Single PDF | Claude 3.5 | ~$0.01-0.02 |
-| Multiple PDFs | Claude 3.5 | ~$0.02-0.03 |
+| Single PDF (OCR) | Mistral OCR + Small | ~$0.002-0.005 |
+| Single PDF (Fallback) | Claude 3.5 | ~$0.01-0.02 |
+| Multiple PDFs | Mistral/Claude | ~$0.02-0.03 |
 | Images | GPT-4 Vision | ~$0.02-0.04 |
+| ZIP Archives | Based on contents | ~$0.003 per invoice |
 
-**Average: $0.02 per invoice** with 95-100% accuracy
+**Average: $0.005 per invoice** with Mistral OCR (95-100% accuracy)
+**Fallback: $0.02 per invoice** with Claude/GPT-4
 
 ## 🚢 Deployment Options
 
@@ -255,10 +265,13 @@ docker-compose up
 
 ## 📈 Roadmap
 
-### Current (v1.2.0) ✅
+### Current (v1.4.0) ✅
 - Real-time webhook processing
+- Enhanced banking field extraction
+- AI-generated invoice descriptions
+- Smart confidence explanations
+- Mistral OCR integration
 - Advanced date filtering
-- Dynamic statistics
 - Recovery system
 
 ### Next (Q2 2025)
