@@ -13,6 +13,7 @@ import invoiceRoutes from './src/api/invoices.js';
 import settingsRoutes from './src/api/settings.js';
 import logsRoutes from './src/api/logs.js';
 import exportRoutes from './src/api/export.js';
+import healthRoutes from './src/api/health.js';
 import { startDevPolling } from './src/services/devPollingService.js';
 import fetch from 'node-fetch';
 
@@ -85,13 +86,11 @@ app.use('/api/invoices', invoiceRoutes); // Invoice-centric API
 app.use('/api/settings', settingsRoutes); // Settings management
 app.use('/api/logs', logsRoutes); // Processing logs
 app.use('/api/export', exportRoutes); // Export functionality
+app.use('/api/health', healthRoutes); // Comprehensive health checks
 
-// Health check endpoints
+// Legacy health check endpoints (kept for backward compatibility)
 app.get('/health', (req, res) => {
   res.json({ status: 'ok', timestamp: new Date().toISOString() });
-});
-app.get('/api/health', (req, res) => {
-  res.json({ status: 'healthy', timestamp: new Date().toISOString() });
 });
 
 // In production, serve the React app

@@ -7,6 +7,7 @@ import SheetConfig from './pages/SheetConfig';
 import EmailDetails from './pages/EmailDetails';
 import Settings from './pages/Settings';
 import Logs from './pages/Logs';
+import SystemHealth from './pages/SystemHealth';
 import Login from './pages/Login';
 import Register from './pages/Register';
 import Landing from './pages/Landing';
@@ -55,6 +56,7 @@ function App(): JSX.Element {
         <Route path="/sheet-config" element={<SheetConfig />} />
         <Route path="/settings" element={<Settings />} />
         <Route path="/logs" element={<Logs />} />
+        <Route path="/health" element={<SystemHealth />} />
         <Route path="/emails/:id" element={<EmailDetails />} />
         <Route path="*" element={<Navigate to="/dashboard" replace />} />
       </Routes>

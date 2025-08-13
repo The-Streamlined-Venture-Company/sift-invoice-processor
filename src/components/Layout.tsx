@@ -9,6 +9,7 @@ import {
   Sparkles,
   ChevronLeft,
   Activity,
+  Heart,
   LucideIcon
 } from 'lucide-react';
 import { api } from '../utils/api.js';
@@ -50,6 +51,7 @@ function Layout({ children }: LayoutProps): JSX.Element {
     { name: 'AI Config', href: '/ai-config', icon: Brain },
     { name: 'Sheets', href: '/sheet-config', icon: FileSpreadsheet },
     { name: 'Settings', href: '/settings', icon: Settings },
+    { name: 'Health', href: '/health', icon: Heart },
   ];
 
   const isActive = (path: string): boolean => location.pathname === path;
