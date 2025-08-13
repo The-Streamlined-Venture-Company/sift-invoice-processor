@@ -1,26 +1,45 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { Plus, Trash2, Save, AlertCircle, Check, X, Edit2, Info } from 'lucide-react';
+import { CustomField } from '../types';
 
-export default function CustomFieldsSettings() {
-  const [customFields, setCustomFields] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [showAddField, setShowAddField] = useState(false);
-  const [newField, setNewField] = useState({
+interface NewFieldForm {
+  name: string;
+  description: string;
+  type: 'text' | 'number' | 'date' | 'boolean';
+  required: boolean;
+  enabled: boolean;
+}
+
+interface PredefinedField {
+  name: string;
+  description: string;
+}
+
+interface FieldType {
+  value: 'text' | 'number' | 'date' | 'boolean';
+  label: string;
+}
+
+export default function CustomFieldsSettings(): JSX.Element {
+  const [customFields, setCustomFields] = useState<CustomField[]>([]);
+  const [loading, setLoading] = useState<boolean>(true);
+  const [saving, setSaving] = useState<boolean>(false);
+  const [showAddField, setShowAddField] = useState<boolean>(false);
+  const [newField, setNewField] = useState<NewFieldForm>({
     name: '',
     description: '',
     type: 'text',
     required: false,
     enabled: true
   });
-  const [editingField, setEditingField] = useState(null);
-  const [successMessage, setSuccessMessage] = useState('');
+  const [editingField, setEditingField] = useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string>('');
 
   useEffect(() => {
     fetchCustomFields();
   }, []);
 
-  const fetchCustomFields = async () => {
+  const fetchCustomFields = async (): Promise<void> => {
     try {
       console.log('Fetching custom fields...');
       const response = await fetch('/api/settings/custom-fields');
@@ -45,7 +64,7 @@ export default function CustomFieldsSettings() {
     }
   };
 
-  const saveCustomFields = async () => {
+  const saveCustomFields = async (): Promise<void> => {
     setSaving(true);
     try {
       console.log('Saving custom fields:', customFields);
@@ -78,12 +97,17 @@ export default function CustomFieldsSettings() {
     }
   };
 
-  const addField = () => {
+  const addField = (): void => {
     if (!newField.name) return;
     
-    const field = {
+    const field: CustomField = {
       id: `field_${Date.now()}`,
-      ...newField
+      name: newField.name,
+      type: newField.type,
+      required: newField.required,
+      enabled: newField.enabled,
+      default_value: undefined,
+      validation_pattern: undefined
     };
     
     setCustomFields([...customFields, field]);
@@ -97,31 +121,30 @@ export default function CustomFieldsSettings() {
     setShowAddField(false);
   };
 
-  const updateField = (id, updates) => {
+  const updateField = (id: string, updates: Partial<CustomField>): void => {
     setCustomFields(customFields.map(field => 
       field.id === id ? { ...field, ...updates } : field
     ));
   };
 
-  const deleteField = (id) => {
+  const deleteField = (id: string): void => {
     setCustomFields(customFields.filter(field => field.id !== id));
   };
 
-  const toggleFieldEnabled = (id) => {
+  const toggleFieldEnabled = (id: string): void => {
     setCustomFields(customFields.map(field => 
       field.id === id ? { ...field, enabled: !field.enabled } : field
     ));
   };
 
-  const fieldTypes = [
+  const fieldTypes: FieldType[] = [
     { value: 'text', label: 'Text' },
     { value: 'number', label: 'Number' },
     { value: 'date', label: 'Date' },
-    { value: 'currency', label: 'Currency' },
     { value: 'boolean', label: 'Yes/No' }
   ];
 
-  const predefinedFields = [
+  const predefinedFields: PredefinedField[] = [
     { name: 'Purchase Order', description: 'PO number or reference' },
     { name: 'Cost Center', description: 'Department or cost center code' },
     { name: 'GL Code', description: 'General ledger account code' },
@@ -187,7 +210,7 @@ export default function CustomFieldsSettings() {
               {predefinedFields.map((template, idx) => (
                 <button
                   key={idx}
-                  onClick={() => setNewField({ ...newField, ...template })}
+                  onClick={() => setNewField({ ...newField, name: template.name, description: template.description })}
                   className="px-3 py-1 text-sm bg-gray-100 hover:bg-gray-200 rounded-md transition-colors"
                 >
                   {template.name}
@@ -216,7 +239,7 @@ export default function CustomFieldsSettings() {
               </label>
               <select
                 value={newField.type}
-                onChange={(e) => setNewField({ ...newField, type: e.target.value })}
+                onChange={(e) => setNewField({ ...newField, type: e.target.value as 'text' | 'number' | 'date' | 'boolean' })}
                 className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-gray-500 focus:border-gray-500"
               >
                 {fieldTypes.map(type => (
@@ -318,7 +341,7 @@ export default function CustomFieldsSettings() {
                       />
                       <select
                         value={field.type}
-                        onChange={(e) => updateField(field.id, { type: e.target.value })}
+                        onChange={(e) => updateField(field.id, { type: e.target.value as 'text' | 'number' | 'date' | 'boolean' })}
                         className="px-3 py-1 border border-gray-300 rounded-md"
                       >
                         {fieldTypes.map(type => (
@@ -326,12 +349,6 @@ export default function CustomFieldsSettings() {
                         ))}
                       </select>
                     </div>
-                    <textarea
-                      value={field.description}
-                      onChange={(e) => updateField(field.id, { description: e.target.value })}
-                      rows={2}
-                      className="w-full px-3 py-1 border border-gray-300 rounded-md"
-                    />
                     <div className="flex gap-2">
                       <button
                         onClick={() => setEditingField(null)}
@@ -363,9 +380,6 @@ export default function CustomFieldsSettings() {
                           </span>
                         )}
                       </div>
-                      {field.description && (
-                        <p className="mt-1 text-sm text-gray-900">{field.description}</p>
-                      )}
                     </div>
                     
                     <div className="flex items-center gap-2 ml-4">

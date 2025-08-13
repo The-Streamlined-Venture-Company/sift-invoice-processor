@@ -1,38 +1,38 @@
-import { Routes, Route, Navigate } from 'react-router-dom'
-import { useEffect, useState } from 'react'
-import Layout from './components/Layout'
-import Dashboard from './pages/Dashboard'
-import AIConfig from './pages/AIConfig'
-import SheetConfig from './pages/SheetConfig'
-import EmailDetails from './pages/EmailDetails'
-import Settings from './pages/Settings'
-import Logs from './pages/Logs'
-import Login from './pages/Login'
-import Register from './pages/Register'
-import Landing from './pages/Landing'
+import { useEffect, useState } from 'react';
+import { Routes, Route, Navigate } from 'react-router-dom';
+import Layout from './components/Layout';
+import Dashboard from './pages/Dashboard';
+import AIConfig from './pages/AIConfig';
+import SheetConfig from './pages/SheetConfig';
+import EmailDetails from './pages/EmailDetails';
+import Settings from './pages/Settings';
+import Logs from './pages/Logs';
+import Login from './pages/Login';
+import Register from './pages/Register';
+import Landing from './pages/Landing';
 
 function App(): JSX.Element {
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false)
-  const [loading, setLoading] = useState<boolean>(true)
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
+  const [loading, setLoading] = useState<boolean>(true);
 
   useEffect(() => {
     // Check if user is logged in by checking localStorage
-    const user = localStorage.getItem('user')
-    const token = localStorage.getItem('authToken')
+    const user = localStorage.getItem('user');
+    const token = localStorage.getItem('authToken');
     
     if (user && token) {
-      setIsAuthenticated(true)
+      setIsAuthenticated(true);
     }
     
-    setLoading(false)
-  }, [])
+    setLoading(false);
+  }, []);
 
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gray-50">
         <div className="text-gray-600">Loading...</div>
       </div>
-    )
+    );
   }
 
   if (!isAuthenticated) {
@@ -43,7 +43,7 @@ function App(): JSX.Element {
         <Route path="/register" element={<Register />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
-    )
+    );
   }
 
   return (
@@ -59,7 +59,7 @@ function App(): JSX.Element {
         <Route path="*" element={<Navigate to="/dashboard" replace />} />
       </Routes>
     </Layout>
-  )
+  );
 }
 
-export default App
+export default App;

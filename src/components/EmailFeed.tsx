@@ -1,35 +1,42 @@
-import { Clock, CheckCircle, AlertCircle, RefreshCw } from 'lucide-react'
-import { format } from 'date-fns'
+import React from 'react';
+import { Clock, CheckCircle, AlertCircle, RefreshCw } from 'lucide-react';
+import { format } from 'date-fns';
+import { ProcessedEmail, ProcessingStatus } from '../types';
 
-function EmailFeed({ emails, onEmailClick }) {
-  const getStatusIcon = (status) => {
+interface EmailFeedProps {
+  emails: ProcessedEmail[];
+  onEmailClick: (emailId: string) => void;
+}
+
+function EmailFeed({ emails, onEmailClick }: EmailFeedProps): JSX.Element {
+  const getStatusIcon = (status: ProcessingStatus): React.ReactNode => {
     switch (status) {
       case 'completed':
-        return <CheckCircle className="w-4 h-4 text-success-500" />
+        return <CheckCircle className="w-4 h-4 text-success-500" />;
       case 'processing':
       case 'reprocessing':
-        return <RefreshCw className="w-4 h-4 text-secondary-500 animate-spin" />
+        return <RefreshCw className="w-4 h-4 text-secondary-500 animate-spin" />;
       case 'failed':
-        return <AlertCircle className="w-4 h-4 text-error-500" />
+        return <AlertCircle className="w-4 h-4 text-error-500" />;
       default:
-        return <Clock className="w-4 h-4 text-gray-400" />
+        return <Clock className="w-4 h-4 text-gray-400" />;
     }
-  }
+  };
 
-  const getStatusBadge = (status) => {
-    const baseClasses = "inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium"
+  const getStatusBadge = (status: ProcessingStatus): string => {
+    const baseClasses = "inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium";
     switch (status) {
       case 'completed':
-        return `${baseClasses} bg-success-100 text-success-800`
+        return `${baseClasses} bg-success-100 text-success-800`;
       case 'processing':
       case 'reprocessing':
-        return `${baseClasses} bg-secondary-100 text-secondary-800`
+        return `${baseClasses} bg-secondary-100 text-secondary-800`;
       case 'failed':
-        return `${baseClasses} bg-error-100 text-error-800`
+        return `${baseClasses} bg-error-100 text-error-800`;
       default:
-        return `${baseClasses} bg-gray-100 text-gray-800`
+        return `${baseClasses} bg-gray-100 text-gray-800`;
     }
-  }
+  };
 
   if (emails.length === 0) {
     return (
@@ -42,7 +49,7 @@ function EmailFeed({ emails, onEmailClick }) {
           Forward invoices to your AgentMail inbox to get started
         </p>
       </div>
-    )
+    );
   }
 
   return (
@@ -72,16 +79,16 @@ function EmailFeed({ emails, onEmailClick }) {
                 <p className="text-sm text-gray-600 truncate">
                   From: {email.email_from || 'Unknown sender'}
                 </p>
-                {email.extracted_data && email.processing_status === 'completed' && (
+                {email.extracted_data?.data && email.processing_status === 'completed' && (
                   <div className="mt-2 flex items-center space-x-4 text-xs text-gray-500">
-                    {email.extracted_data.vendor && (
-                      <span>Vendor: {email.extracted_data.vendor}</span>
+                    {email.extracted_data.data.vendor && (
+                      <span>Vendor: {email.extracted_data.data.vendor}</span>
                     )}
-                    {email.extracted_data.total && (
-                      <span>Amount: ${email.extracted_data.total}</span>
+                    {email.extracted_data.data.total && (
+                      <span>Amount: ${email.extracted_data.data.total}</span>
                     )}
-                    {email.extracted_data.invoice_number && (
-                      <span>Invoice: {email.extracted_data.invoice_number}</span>
+                    {email.extracted_data.data.invoice_number && (
+                      <span>Invoice: {email.extracted_data.data.invoice_number}</span>
                     )}
                   </div>
                 )}
@@ -99,7 +106,7 @@ function EmailFeed({ emails, onEmailClick }) {
         </div>
       ))}
     </div>
-  )
+  );
 }
 
-export default EmailFeed
+export default EmailFeed;

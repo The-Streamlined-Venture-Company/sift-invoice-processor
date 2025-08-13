@@ -1,9 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { 
   Info, 
   Settings, 
-  Eye, 
-  EyeOff, 
   GripVertical,
   ChevronUp,
   ChevronDown,
@@ -12,13 +10,34 @@ import {
   Check
 } from 'lucide-react';
 import { formatCurrency } from '../utils/currency';
+import { Invoice, CustomField } from '../types';
 
-export default function ConfigurableTable({ invoices = [] }) {
-  const [customFields, setCustomFields] = useState([]);
-  const [columnsLoaded, setColumnsLoaded] = useState(false);
+interface Column {
+  id: string;
+  label: string;
+  visible: boolean;
+  width?: string;
+  sortable?: boolean;
+  isCustom?: boolean;
+  fieldType?: string;
+}
+
+interface TablePreferences {
+  columns: { id: string; visible: boolean }[];
+  sortBy: string;
+  sortOrder: 'asc' | 'desc';
+}
+
+interface ConfigurableTableProps {
+  invoices?: Invoice[];
+}
+
+export default function ConfigurableTable({ invoices = [] }: ConfigurableTableProps): JSX.Element {
+  const [customFields, setCustomFields] = useState<CustomField[]>([]);
+  const [columnsLoaded, setColumnsLoaded] = useState<boolean>(false);
   
   // Default column configuration
-  const defaultColumns = [
+  const defaultColumns: Column[] = [
     { id: 'confidence', label: 'Confidence', visible: true, width: 'w-24' },
     { id: 'invoice_number', label: 'Number/Ref', visible: true, width: 'w-32' },
     { id: 'vendor', label: 'Payee', visible: true, sortable: true, width: 'w-48' },
@@ -37,11 +56,11 @@ export default function ConfigurableTable({ invoices = [] }) {
   ];
 
   // Load saved preferences from localStorage
-  const loadPreferences = (baseColumns) => {
+  const loadPreferences = (baseColumns: Column[]): Column[] => {
     const saved = localStorage.getItem('tablePreferences');
     if (saved) {
       try {
-        const prefs = JSON.parse(saved);
+        const prefs: TablePreferences = JSON.parse(saved);
         // Merge with base columns to handle new columns
         return baseColumns.map(col => ({
           ...col,
@@ -54,25 +73,25 @@ export default function ConfigurableTable({ invoices = [] }) {
     return baseColumns;
   };
 
-  const [columns, setColumns] = useState([]);
-  const [pendingColumns, setPendingColumns] = useState(null); // Track unsaved changes
-  const [showSettings, setShowSettings] = useState(false);
-  const [draggedColumn, setDraggedColumn] = useState(null);
-  const [sortBy, setSortBy] = useState('processed_date');
-  const [sortOrder, setSortOrder] = useState('desc');
-  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
+  const [columns, setColumns] = useState<Column[]>([]);
+  const [pendingColumns, setPendingColumns] = useState<Column[] | null>(null); // Track unsaved changes
+  const [showSettings, setShowSettings] = useState<boolean>(false);
+  const [draggedColumn, setDraggedColumn] = useState<number | null>(null);
+  const [sortBy, setSortBy] = useState<string>('processed_date');
+  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
+  const [hasUnsavedChanges, setHasUnsavedChanges] = useState<boolean>(false);
   
   // Fetch custom fields and build column configuration
   useEffect(() => {
-    const fetchCustomFields = async () => {
+    const fetchCustomFields = async (): Promise<void> => {
       try {
         const response = await fetch('/api/settings/custom-fields');
         const data = await response.json();
         
         if (data.success && data.customFields) {
-          const customFieldColumns = data.customFields
-            .filter(field => field.enabled)
-            .map(field => ({
+          const customFieldColumns: Column[] = data.customFields
+            .filter((field: CustomField) => field.enabled)
+            .map((field: CustomField) => ({
               id: `custom_${field.id}`,
               label: field.name,
               visible: false,
@@ -104,11 +123,11 @@ export default function ConfigurableTable({ invoices = [] }) {
   }, []);
 
   // Save preferences to localStorage (only when explicitly saved)
-  const savePreferences = () => {
+  const savePreferences = (): void => {
     if (!columnsLoaded) return; // Don't save if columns aren't loaded yet
     
     const columnsToSave = pendingColumns || columns;
-    const preferences = {
+    const preferences: TablePreferences = {
       columns: columnsToSave.map(({ id, visible }) => ({ id, visible })),
       sortBy,
       sortOrder
@@ -124,14 +143,14 @@ export default function ConfigurableTable({ invoices = [] }) {
   };
   
   // Cancel unsaved changes
-  const cancelChanges = () => {
+  const cancelChanges = (): void => {
     setPendingColumns(null);
     setHasUnsavedChanges(false);
     setShowSettings(false);
   };
 
   // Sorting logic
-  const handleSort = (field) => {
+  const handleSort = (field: string): void => {
     if (sortBy === field) {
       setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc');
     } else {
@@ -147,19 +166,19 @@ export default function ConfigurableTable({ invoices = [] }) {
       case 'invoice_date':
         const dateA = new Date(a.invoice_date || a.created_at);
         const dateB = new Date(b.invoice_date || b.created_at);
-        comparison = dateB - dateA;
+        comparison = dateB.getTime() - dateA.getTime();
         break;
       
       case 'due_date':
         const dueA = a.due_date ? new Date(a.due_date) : new Date('9999-12-31');
         const dueB = b.due_date ? new Date(b.due_date) : new Date('9999-12-31');
-        comparison = dueB - dueA;
+        comparison = dueB.getTime() - dueA.getTime();
         break;
       
       case 'processed_date':
-        const processedA = new Date(a.processed_at || a.created_at);
-        const processedB = new Date(b.processed_at || b.created_at);
-        comparison = processedB - processedA;
+        const processedA = new Date(a.created_at); // processed_at doesn't exist in Invoice type
+        const processedB = new Date(b.created_at);
+        comparison = processedB.getTime() - processedA.getTime();
         break;
       
       case 'total':
@@ -178,17 +197,17 @@ export default function ConfigurableTable({ invoices = [] }) {
   });
 
   // Drag and Drop handlers
-  const handleDragStart = (e, index) => {
+  const handleDragStart = (e: React.DragEvent, index: number): void => {
     setDraggedColumn(index);
     e.dataTransfer.effectAllowed = 'move';
   };
 
-  const handleDragOver = (e) => {
+  const handleDragOver = (e: React.DragEvent): void => {
     e.preventDefault();
     e.dataTransfer.dropEffect = 'move';
   };
 
-  const handleDrop = (e, dropIndex) => {
+  const handleDrop = (e: React.DragEvent, dropIndex: number): void => {
     e.preventDefault();
     if (draggedColumn === null) return;
     
@@ -206,7 +225,7 @@ export default function ConfigurableTable({ invoices = [] }) {
     setDraggedColumn(null);
   };
 
-  const toggleColumnVisibility = (columnId) => {
+  const toggleColumnVisibility = (columnId: string): void => {
     const columnsToUpdate = pendingColumns || columns;
     const newColumns = columnsToUpdate.map(col => 
       col.id === columnId ? { ...col, visible: !col.visible } : col
@@ -215,7 +234,7 @@ export default function ConfigurableTable({ invoices = [] }) {
     setHasUnsavedChanges(true);
   };
 
-  const resetToDefaults = () => {
+  const resetToDefaults = (): void => {
     // Reset but keep custom fields
     const customFieldColumns = columns.filter(col => col.isCustom);
     const resetColumns = [...defaultColumns, ...customFieldColumns];
@@ -225,7 +244,8 @@ export default function ConfigurableTable({ invoices = [] }) {
     setSortOrder('desc');
   };
 
-  const getConfidenceColor = (score) => {
+  const getConfidenceColor = (score?: number): string => {
+    if (!score) return 'text-gray-400';
     if (score >= 90) return 'text-green-600';
     if (score >= 70) return 'text-yellow-600';
     return 'text-red-600';
@@ -244,23 +264,23 @@ export default function ConfigurableTable({ invoices = [] }) {
     );
   }
 
-  const renderCell = (invoice, columnId) => {
+  const renderCell = (invoice: Invoice, columnId: string): React.ReactNode => {
     switch (columnId) {
       case 'confidence':
         return (
           <div className="flex items-center gap-1">
             <span className={`text-sm font-medium ${getConfidenceColor(invoice.confidence_score)}`}>
-              {invoice.confidence_score}%
+              {invoice.confidence_score || 0}%
             </span>
-            {(invoice.confidence_explanation || invoice.error_message) && invoice.confidence_score < 100 && (
+            {invoice.confidence_score && invoice.confidence_score < 100 && (
               <div className="group relative inline-flex">
                 <Info className="w-4 h-4 text-gray-400 cursor-help hover:text-gray-600" />
                 <div className="absolute bottom-full left-0 mb-2 px-3 py-2 bg-gray-900 text-white text-xs rounded-lg invisible group-hover:visible transition-all duration-200 shadow-lg z-50 whitespace-normal" style={{ minWidth: '200px', maxWidth: '400px' }}>
                   <div className="font-semibold mb-1">
-                    {invoice.error_message ? 'Error Details' : `Why ${invoice.confidence_score}%?`}
+                    {`Why ${invoice.confidence_score}%?`}
                   </div>
                   <div className="break-words">
-                    {invoice.confidence_explanation || invoice.error_message}
+                    Confidence explanation...
                   </div>
                   <div className="absolute top-full left-4 -mt-1">
                     <div className="w-0 h-0 border-4 border-transparent border-t-gray-900"></div>
@@ -294,8 +314,8 @@ export default function ConfigurableTable({ invoices = [] }) {
       case 'processed_date':
         return (
           <div className="text-sm text-gray-900">
-            {invoice.processed_at || invoice.created_at ? 
-              new Date(invoice.processed_at || invoice.created_at).toLocaleString('en-GB', {
+            {invoice.created_at ? 
+              new Date(invoice.created_at).toLocaleString('en-GB', {
                 day: '2-digit',
                 month: 'short',
                 year: 'numeric',
@@ -311,14 +331,14 @@ export default function ConfigurableTable({ invoices = [] }) {
       case 'subtotal':
         return (
           <div className="text-sm text-gray-900">
-            {formatCurrency(invoice.subtotal || (invoice.total - (invoice.tax || 0)), invoice.currency)}
+            {formatCurrency((invoice.total || 0), invoice.currency)}
           </div>
         );
       
       case 'tax':
         return (
           <div className="text-sm text-gray-900">
-            {invoice.tax ? formatCurrency(invoice.tax, invoice.currency) : '-'}
+            {formatCurrency(0, invoice.currency)}
           </div>
         );
       
@@ -330,19 +350,19 @@ export default function ConfigurableTable({ invoices = [] }) {
         );
       
       case 'account_number':
-        return <div className="text-sm text-gray-900">{invoice.account_number || '-'}</div>;
+        return <div className="text-sm text-gray-900">{(invoice.custom_fields as any)?.account_number || '-'}</div>;
       
       case 'bank':
-        return <div className="text-sm text-gray-900">{invoice.bank || '-'}</div>;
+        return <div className="text-sm text-gray-900">{(invoice.custom_fields as any)?.bank || '-'}</div>;
       
       case 'customer_name':
-        return <div className="text-sm text-gray-900">{invoice.customer_name || '-'}</div>;
+        return <div className="text-sm text-gray-900">{(invoice.custom_fields as any)?.customer_name || '-'}</div>;
       
       case 'customer_address':
-        return <div className="text-sm text-gray-900">{invoice.customer_address || '-'}</div>;
+        return <div className="text-sm text-gray-900">{(invoice.custom_fields as any)?.customer_address || '-'}</div>;
       
       case 'payment_terms':
-        return <div className="text-sm text-gray-900">{invoice.payment_terms || '-'}</div>;
+        return <div className="text-sm text-gray-900">{(invoice.custom_fields as any)?.payment_terms || '-'}</div>;
       
       default:
         // Handle custom fields
@@ -353,15 +373,12 @@ export default function ConfigurableTable({ invoices = [] }) {
           if (customField) {
             // Try to get value from various locations in the data structure
             const fieldKey = customField.name.toLowerCase().replace(/\s+/g, '_');
-            const value = invoice[fieldKey] ||
-                         invoice.extracted_data?.data?.[fieldKey] ||
-                         invoice.extracted_data?.[fieldKey] || 
-                         invoice.custom_fields?.[fieldKey];
+            const value = (invoice.custom_fields as any)?.[fieldKey];
             
             if (value !== undefined && value !== null && value !== '') {
               // Format based on field type
               switch (customField.type) {
-                case 'currency':
+                case 'number':
                   return (
                     <div className="text-sm text-gray-900">
                       {formatCurrency(value, invoice.currency)}

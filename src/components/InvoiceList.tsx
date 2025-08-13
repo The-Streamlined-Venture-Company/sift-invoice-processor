@@ -6,20 +6,32 @@ import DatePicker from 'react-datepicker';
 import 'react-datepicker/dist/react-datepicker.css';
 import '../styles/datepicker.css';
 import ConfigurableTable from './ConfigurableTable';
+import { Invoice, TimeFrame } from '../types';
 
-export default function InvoiceList() {
-  const [invoices, setInvoices] = useState([]);
-  const [filteredInvoices, setFilteredInvoices] = useState([]);
-  const [stats, setStats] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [filter, setFilter] = useState('all');
-  const [timeFrame, setTimeFrame] = useState('last-3-months'); // Changed default to show more invoices
-  const [showTimeDropdown, setShowTimeDropdown] = useState(false);
-  const [showExportDropdown, setShowExportDropdown] = useState(false);
-  const [showDatePicker, setShowDatePicker] = useState(false);
-  const [startDate, setStartDate] = useState(null);
-  const [endDate, setEndDate] = useState(null);
-  const [selectedMonth, setSelectedMonth] = useState(null);
+interface InvoiceListStats {
+  total_invoices: number;
+  by_currency: Record<string, { total: number; count: number }>;
+  by_vendor: Record<string, { total: number; count: number }>;
+  recent_30_days: number;
+}
+
+interface CurrencyFilter {
+  [key: string]: { total: number; count: number };
+}
+
+export default function InvoiceList(): JSX.Element {
+  const [invoices, setInvoices] = useState<Invoice[]>([]);
+  const [filteredInvoices, setFilteredInvoices] = useState<Invoice[]>([]);
+  const [stats, setStats] = useState<{ by_currency: CurrencyFilter } | null>(null);
+  const [loading, setLoading] = useState<boolean>(true);
+  const [filter, setFilter] = useState<string>('all');
+  const [timeFrame, setTimeFrame] = useState<TimeFrame>('last-3-months');
+  const [showTimeDropdown, setShowTimeDropdown] = useState<boolean>(false);
+  const [showExportDropdown, setShowExportDropdown] = useState<boolean>(false);
+  const [showDatePicker, setShowDatePicker] = useState<boolean>(false);
+  const [startDate, setStartDate] = useState<Date | null>(null);
+  const [endDate, setEndDate] = useState<Date | null>(null);
+  const [selectedMonth, setSelectedMonth] = useState<Date | null>(null);
 
   useEffect(() => {
     fetchInvoices();
@@ -31,7 +43,7 @@ export default function InvoiceList() {
   }, [invoices, timeFrame, startDate, endDate, selectedMonth]);
 
   useEffect(() => {
-    const handleClickOutside = () => {
+    const handleClickOutside = (): void => {
       setShowTimeDropdown(false);
       setShowExportDropdown(false);
     };
@@ -42,7 +54,7 @@ export default function InvoiceList() {
     }
   }, [showTimeDropdown, showExportDropdown]);
 
-  const filterInvoicesByTimeFrame = () => {
+  const filterInvoicesByTimeFrame = (): void => {
     let filtered = [...invoices];
     const now = new Date();
     
@@ -111,39 +123,47 @@ export default function InvoiceList() {
     setFilteredInvoices(filtered);
   };
 
-  const handleExport = (format) => {
+  const handleExport = (format: string): void => {
     console.log(`Exporting ${filteredInvoices.length} invoices as ${format}`);
     setShowExportDropdown(false);
     // TODO: Implement actual export functionality
     alert(`Export to ${format} functionality coming soon!`);
   };
 
-  const getTimeFrameLabel = () => {
+  const getTimeFrameLabel = (): string => {
     if (timeFrame === 'custom' && startDate && endDate) {
       return `${format(startDate, 'MMM d')} - ${format(endDate, 'MMM d, yyyy')}`;
     }
     if (timeFrame === 'month' && selectedMonth) {
       return format(selectedMonth, 'MMMM yyyy');
     }
-    const labels = {
+    const labels: Record<TimeFrame, string> = {
       'all': 'All Time',
+      'today': 'Today',
+      'yesterday': 'Yesterday',
+      'this-week': 'This Week',
+      'last-week': 'Last Week',
       'this-month': 'This Month',
       'last-month': 'Last Month',
       'last-3-months': 'Last 3 Months',
       'last-6-months': 'Last 6 Months',
-      'this-year': 'This Year'
+      'this-year': 'This Year',
+      'custom': 'Custom Range',
+      'month': 'Select Month'
     };
     return labels[timeFrame] || 'All Time';
   };
 
-  const handleMonthSelect = (date) => {
-    setSelectedMonth(date);
-    setTimeFrame('month');
-    setShowDatePicker(false);
-    setShowTimeDropdown(false);
+  const handleMonthSelect = (date: Date | null): void => {
+    if (date) {
+      setSelectedMonth(date);
+      setTimeFrame('month');
+      setShowDatePicker(false);
+      setShowTimeDropdown(false);
+    }
   };
 
-  const handleDateRangeSelect = () => {
+  const handleDateRangeSelect = (): void => {
     if (startDate && endDate) {
       setTimeFrame('custom');
       setShowDatePicker(false);
@@ -151,7 +171,7 @@ export default function InvoiceList() {
     }
   };
 
-  const fetchInvoices = async () => {
+  const fetchInvoices = async (): Promise<void> => {
     try {
       const response = await fetch('/api/invoices');
       const data = await response.json();
@@ -165,7 +185,7 @@ export default function InvoiceList() {
     }
   };
 
-  const fetchStats = async () => {
+  const fetchStats = async (): Promise<void> => {
     try {
       const response = await fetch('/api/invoices/stats');
       const data = await response.json();
@@ -182,16 +202,17 @@ export default function InvoiceList() {
     : filteredInvoices.filter(inv => inv.currency === filter);
 
   // Calculate dynamic stats based on filtered invoices
-  const dynamicStats = {
+  const dynamicStats: InvoiceListStats = {
     total_invoices: currencyFilteredInvoices.length,
     by_currency: {},
-    by_vendor: {}
+    by_vendor: {},
+    recent_30_days: 0
   };
 
   // Calculate currency totals
   currencyFilteredInvoices.forEach(invoice => {
     const currency = invoice.currency || 'USD';
-    const amount = parseFloat(invoice.total) || 0;
+    const amount = parseFloat(String(invoice.total)) || 0;
     const vendor = invoice.vendor || 'Unknown';
 
     if (!dynamicStats.by_currency[currency]) {
@@ -236,7 +257,7 @@ export default function InvoiceList() {
               <Filter className="w-4 h-4 text-gray-500" />
               <div className="relative">
                 <button
-                  onClick={(e) => {
+                  onClick={(e: React.MouseEvent) => {
                     e.stopPropagation();
                     setShowTimeDropdown(!showTimeDropdown);
                     setShowExportDropdown(false);
@@ -247,7 +268,7 @@ export default function InvoiceList() {
                   <ChevronDown className="w-4 h-4" />
                 </button>
                 {showTimeDropdown && (
-                  <div className="absolute top-full left-0 mt-1 bg-white border border-gray-200 rounded-md shadow-lg z-10 min-w-[150px]" onClick={(e) => e.stopPropagation()}>
+                  <div className="absolute top-full left-0 mt-1 bg-white border border-gray-200 rounded-md shadow-lg z-10 min-w-[150px]" onClick={(e: React.MouseEvent) => e.stopPropagation()}>
                     <button
                       onClick={() => { setTimeFrame('all'); setShowTimeDropdown(false); }}
                       className="block w-full text-left px-3 py-2 text-sm hover:bg-gray-50"
@@ -343,7 +364,7 @@ export default function InvoiceList() {
           <div className="flex gap-2 items-center">
             <div className="relative">
               <button
-                onClick={(e) => {
+                onClick={(e: React.MouseEvent) => {
                   e.stopPropagation();
                   setShowExportDropdown(!showExportDropdown);
                   setShowTimeDropdown(false);
@@ -354,7 +375,7 @@ export default function InvoiceList() {
                 Export
               </button>
               {showExportDropdown && (
-                <div className="absolute top-full right-0 mt-1 bg-white border border-gray-200 rounded-md shadow-lg z-10 min-w-[150px]" onClick={(e) => e.stopPropagation()}>
+                <div className="absolute top-full right-0 mt-1 bg-white border border-gray-200 rounded-md shadow-lg z-10 min-w-[150px]" onClick={(e: React.MouseEvent) => e.stopPropagation()}>
                   <button
                     onClick={() => handleExport('Google Sheets')}
                     className="block w-full text-left px-3 py-2 text-sm hover:bg-gray-50"
@@ -446,7 +467,7 @@ export default function InvoiceList() {
       {/* Date Picker Modal */}
       {showDatePicker && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50" onClick={() => setShowDatePicker(false)}>
-          <div className="bg-white rounded-lg shadow-xl p-6 max-w-lg w-full mx-4" onClick={(e) => e.stopPropagation()}>
+          <div className="bg-white rounded-lg shadow-xl p-6 max-w-lg w-full mx-4" onClick={(e: React.MouseEvent) => e.stopPropagation()}>
             <h3 className="text-lg font-semibold text-gray-900 mb-4">Select Date Range</h3>
             
             {/* Month Picker */}
@@ -486,7 +507,7 @@ export default function InvoiceList() {
                     selectsEnd
                     startDate={startDate}
                     endDate={endDate}
-                    minDate={startDate}
+                    minDate={startDate || undefined}
                     dateFormat="MMM d, yyyy"
                     className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm"
                     placeholderText="End date"

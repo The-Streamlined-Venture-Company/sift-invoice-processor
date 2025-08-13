@@ -2,7 +2,7 @@
  * Currency formatting utilities
  */
 
-import { CurrencyInfo, Invoice } from '../types/index.js';
+import { CurrencyInfo, Invoice, ProcessedEmail } from '../types/index.js';
 
 // Currency symbols mapping
 const CURRENCY_SYMBOLS: Record<string, string> = {
@@ -62,8 +62,8 @@ export function getCurrencySymbol(currency: string = 'USD'): string {
  * Calculate total amount across different currencies
  * Returns an object with totals per currency
  */
-export function calculateCurrencyTotals(emails: Invoice[]): Record<string, number> {
-  const totals: Record<string, number> = {};
+export function calculateCurrencyTotals(emails: (Invoice | ProcessedEmail)[]): Record<string, { total: number; count: number }> {
+  const totals: Record<string, { total: number; count: number }> = {};
   
   emails.forEach(email => {
     // Check for total in multiple places based on data structure
@@ -72,9 +72,10 @@ export function calculateCurrencyTotals(emails: Invoice[]): Record<string, numbe
     
     if (total) {
       if (!totals[currency]) {
-        totals[currency] = 0;
+        totals[currency] = { total: 0, count: 0 };
       }
-      totals[currency] += typeof total === 'string' ? parseFloat(total) : total;
+      totals[currency].total += typeof total === 'string' ? parseFloat(total) : total;
+      totals[currency].count += 1;
     }
   });
   

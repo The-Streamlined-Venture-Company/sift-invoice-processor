@@ -20,16 +20,40 @@ export interface ProcessedEmail {
   email_date?: string;
   attachment_url?: string;
   attachment_filename?: string;
+  attachment_count?: number;
+  email_message_id?: string;
   extracted_data?: ExtractedData | null;
   processing_status: ProcessingStatus;
   confidence_score?: number;
+  confidence_explanation?: string;
   error_message?: string;
   created_at: string;
   updated_at?: string;
   clients?: Client;
+  // Extended fields for invoice data display
+  vendor?: string;
+  total?: number;
+  currency?: string;
+  invoice_number?: string;
+  invoice_date?: string;
+  due_date?: string;
+  account_number?: string;
+  bank?: string;
+  sort_code?: string;
+  swift_code?: string;
+  description?: string;
 }
 
 export type ProcessingStatus = 'pending' | 'processing' | 'completed' | 'failed' | 'reprocessing';
+
+// Line Item Types
+export interface InvoiceItem {
+  description?: string;
+  quantity?: number;
+  unit_price?: number;
+  amount?: number;
+  [key: string]: any;
+}
 
 // Invoice Data Types
 export interface ExtractedData {
@@ -38,6 +62,17 @@ export interface ExtractedData {
   multiple_invoices?: boolean;
   confidence_score?: number;
   processing_method?: string;
+  // Direct properties for backward compatibility
+  vendor?: string;
+  invoice_number?: string;
+  date?: string;
+  due_date?: string;
+  total?: number | string;
+  tax?: number | string;
+  category?: string;
+  payment_terms?: string;
+  line_items?: InvoiceItem[];
+  invoice_items?: InvoiceItem[];
   invoice_count?: number;
 }
 
@@ -240,8 +275,10 @@ export interface Settings {
 }
 
 export interface CustomField {
+  id: string;
   name: string;
   type: 'text' | 'number' | 'date' | 'boolean';
+  enabled: boolean;
   required?: boolean;
   default_value?: any;
   validation_pattern?: string;
@@ -270,7 +307,8 @@ export type TimeFrame =
   | 'last-3-months'
   | 'last-6-months'
   | 'this-year'
-  | 'custom';
+  | 'custom'
+  | 'month';
 
 // Component Props Types
 export interface TableColumn {
