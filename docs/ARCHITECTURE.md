@@ -57,9 +57,10 @@ graph TD
 - **Runtime**: Node.js with ES Modules
 - **Framework**: Express.js 5.1
 - **Language**: TypeScript/JavaScript (60% migrated)
-- **Database**: Supabase (PostgreSQL)
+- **Database**: Supabase (PostgreSQL) with Repository Pattern
 - **Authentication**: JWT-ready with client-based authorization
-- **Testing**: Jest with 40% coverage
+- **Testing**: Jest with 100+ test cases (40% coverage)
+- **Logging**: Production-ready structured logging with context tracking
 - **AI Processing**: 
   - Mistral OCR (mistral-ocr-latest for high-accuracy text extraction)
   - Mistral Vision (pixtral-latest for image processing)
@@ -71,7 +72,13 @@ graph TD
   - Direct PDF handling via AI
   - ZIP file extraction (adm-zip)
   - Automatic processing of multiple invoices
-- **Security**: CORS, authorized sender validation, webhook signatures
+- **Security**: 
+  - Rate limiting (per-endpoint and tier-based)
+  - Input validation and sanitization
+  - Security headers (CSP, HSTS, X-Frame-Options)
+  - HMAC webhook signature verification
+  - SQL injection and XSS prevention
+  - Security monitoring and alerting
 - **Configuration**: Centralized TypeScript config service
 
 ### Infrastructure
@@ -97,6 +104,15 @@ sift/
 │   │   ├── emailProcessor.js  # Email processing pipeline
 │   │   ├── googleSheetsService.ts # Sheets integration (TypeScript)
 │   │   ├── loggingService.js # Event logging (TS syntax)
+│   │   └── logger.ts          # Structured logging service
+│   ├── repositories/          # Database repository pattern
+│   │   └── database.repository.ts # Type-safe DB operations
+│   ├── middleware/            # Express middleware (TypeScript)
+│   │   ├── rateLimiter.ts     # Rate limiting protection
+│   │   ├── validation.ts      # Input validation schemas
+│   │   ├── securityHeaders.ts # HTTP security headers
+│   │   ├── webhookSecurity.ts # Webhook signature verification
+│   │   └── security.ts        # Combined security configuration
 │   │   └── config/            # Configuration service (TypeScript)
 │   ├── middleware/            # Express middleware
 │   │   ├── auth.js           # JWT authentication

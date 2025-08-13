@@ -10,18 +10,28 @@
 
 Transform your invoice processing workflow with real-time AI automation. Send invoices to your dedicated inbox and watch as they're instantly processed, extracted, and organized - completely hands-free.
 
-## ✨ What's New (v1.6.0)
+## ✨ What's New (v2.0.0) - Major Refactoring Release
 
+### Application Improvements
+- 🔒 **Enterprise Security** - Comprehensive security hardening with rate limiting, input validation, and secure headers
+- 📊 **Structured Logging** - Production-ready logging with environment-aware configuration and context tracking
+- 🗄️ **Repository Pattern** - Type-safe database operations with centralized error handling
+- 🧪 **Test Coverage** - 100+ test cases with Jest for comprehensive testing
+- 📈 **TypeScript Migration** - 65% of codebase migrated to TypeScript for better type safety
+
+### Security Features
+- 🛡️ **Rate Limiting** - Configurable per-endpoint limits with tier-based dynamic limiting
+- ✅ **Input Validation** - Schema-based validation preventing SQL injection and XSS attacks
+- 🔐 **Webhook Security** - HMAC signature verification with replay attack prevention
+- 📋 **Security Headers** - CSP, HSTS, X-Frame-Options, and more for defense in depth
+- 🚨 **Security Monitoring** - Real-time threat detection and alerting
+
+### Previous Features (v1.6.0)
 - 👥 **Customer Fields** - Extracts customer/recipient name and address when present
-- 🎨 **Flexible Categories** - Removed fixed categories; create custom category fields with your own rules
-- 🔄 **Unified Processing** - Consistent handling across all invoice formats (single/multi PDF, ZIP, mixed files)
-- 🛡️ **Privacy-Aware OCR** - Automatic detection and handling of masked/redacted content
-- 👁️ **Pixtral Vision Fallback** - Uses Mistral's vision model when OCR encounters privacy masking
-- 🏦 **Enhanced Banking Fields** - Reliably extracts vendor bank account numbers, sort codes, and SWIFT/BIC codes
-- 📝 **Invoice Descriptions** - AI-generated descriptions of what each invoice is for
-- 🎯 **Smarter Error Handling** - Clear distinction between errors and missing fields
+- 🎨 **Flexible Categories** - Create custom category fields with your own rules
+- 🔄 **Unified Processing** - Consistent handling across all invoice formats
+- 🛡️ **Privacy-Aware OCR** - Automatic detection and handling of masked content
 - 📦 **ZIP File Support** - Automatically extracts and processes invoices from ZIP archives
-- 🚀 **Real-time Webhooks** - Instant processing via AgentMail webhooks
 
 ## 🎯 Key Features
 
@@ -54,6 +64,7 @@ Transform your invoice processing workflow with real-time AI automation. Send in
 ### Development
 - **[Testing Guide](./docs/TESTING.md)** - Running tests and scenarios
 - **[API Documentation](./api-docs.md)** - API endpoints reference
+- **[Security Guide](./docs/SECURITY.md)** - Security implementation and best practices
 
 ## 🚀 Quick Start
 
