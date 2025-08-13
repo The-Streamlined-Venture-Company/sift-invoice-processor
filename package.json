@@ -1,9 +1,9 @@
 {
   "name": "sift-invoice-processor",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "type": "module",
-  "description": "An AI-powered invoice processing application with React frontend and Express backend",
-  "main": "server.js",
+  "description": "A TypeScript-based AI-powered invoice processing application with React frontend and Express backend",
+  "main": "dist/server.js",
   "scripts": {
     "dev": "vite",
     "dev:server": "tsx watch server.ts",
