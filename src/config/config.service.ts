@@ -36,6 +36,8 @@ export interface EmailConfig {
 export interface GoogleSheetsConfig {
   serviceAccountPath: string;
   defaultConfidenceThreshold: number;
+  scopes: string[];
+  testSpreadsheetId?: string;
 }
 
 export interface ProcessingConfig {
@@ -54,6 +56,7 @@ export interface AppConfig {
   mistral: MistralConfig;
   email: EmailConfig;
   sheets: GoogleSheetsConfig;
+  googleSheets: GoogleSheetsConfig; // Alias for compatibility
   processing: ProcessingConfig;
 }
 
@@ -112,7 +115,16 @@ class ConfigurationService {
       
       sheets: {
         serviceAccountPath: process.env.GOOGLE_SERVICE_ACCOUNT_PATH || './google-service-account.json',
-        defaultConfidenceThreshold: 85
+        defaultConfidenceThreshold: 85,
+        scopes: ['https://www.googleapis.com/auth/spreadsheets', 'https://www.googleapis.com/auth/drive'],
+        testSpreadsheetId: process.env.GOOGLE_SHEETS_TEST_ID
+      },
+      
+      googleSheets: {
+        serviceAccountPath: process.env.GOOGLE_SERVICE_ACCOUNT_PATH || './google-service-account.json',
+        defaultConfidenceThreshold: 85,
+        scopes: ['https://www.googleapis.com/auth/spreadsheets', 'https://www.googleapis.com/auth/drive'],
+        testSpreadsheetId: process.env.GOOGLE_SHEETS_TEST_ID
       },
       
       processing: {
