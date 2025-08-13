@@ -52,7 +52,9 @@ export default function HealthMonitor(): JSX.Element {
 
   const fetchHealth = async (): Promise<void> => {
     try {
-      const response = await fetch('/api/health');
+      // Use the API URL from environment or default to localhost:3001
+      const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:3001';
+      const response = await fetch(`${apiUrl}/api/health`);
       if (!response.ok) {
         throw new Error(`Health check failed: ${response.status}`);
       }
