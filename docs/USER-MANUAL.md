@@ -36,17 +36,24 @@ npm run dev
 # Access the dashboard here
 ```
 
-#### 3. Email Monitor (Terminal 3)
+#### 3. Email Monitor (Terminal 3 - Optional)
 ```bash
 node scripts/smart-email-monitor.js
 # Polls AgentMail every 30 seconds
-# Sends webhooks to backend
+# Only needed if webhooks are not working
+```
+
+### Running Tests
+```bash
+npm test              # Run all tests
+npm run test:coverage # See test coverage report
 ```
 
 ### Verification
 - Check server logs: `/tmp/server.log`
 - Check monitor logs: `/tmp/monitor.log`
 - Dashboard should show real-time updates
+- Run tests to verify system integrity
 
 ### Resetting the System
 To start fresh with no data:

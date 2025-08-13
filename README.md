@@ -122,6 +122,15 @@ npm run dev:server       # Start backend only
 # For full system: run both commands in separate terminals
 ```
 
+### Testing
+```bash
+npm test                 # Run all tests
+npm run test:watch       # Run tests in watch mode
+npm run test:coverage    # Run tests with coverage report
+npm run test:frontend    # Run frontend tests only
+npm run test:backend     # Run backend tests only
+```
+
 ### Webhook & Email Management
 ```bash
 # Test webhook endpoint
@@ -233,26 +242,29 @@ The recovery system:
 ```
 sift/
 ├── src/
-│   ├── pages/          # React pages (TypeScript)
-│   ├── components/     # UI components (TypeScript)
-│   ├── api/           # API routes (migrating to TS)
-│   ├── services/      # Business logic (partial TS)
+│   ├── pages/          # React pages (100% TypeScript)
+│   ├── components/     # UI components (100% TypeScript)
+│   ├── api/           # API routes (TypeScript + JavaScript)
+│   ├── services/      # Business logic (60% TypeScript)
 │   ├── config/        # Configuration service (TypeScript)
 │   ├── types/         # TypeScript definitions
 │   └── utils/         # Helpers (mixed JS/TS)
 ├── scripts/
 │   ├── archive/       # Archived test scripts (40+)
 │   └── *.js          # Active scripts (28)
+├── tests/             # Test files (Jest)
 ├── docs/              # Documentation
 ├── supabase/         # Database migrations
-└── server.js         # Express server
+├── server.js         # Express server
+└── jest.config.js    # Test configuration
 ```
 
 ### 🔄 TypeScript Migration Status
 - ✅ Pages & Components: 100% TypeScript
-- 🔄 Services: 30% migrated (emailProcessor, loggingService)
-- 📝 API Routes: 0% (next phase)
+- ✅ Services: 60% migrated (mistralOCR, googleSheets, logging, config)
+- ✅ API Routes: 40% migrated (emails, logs, auth, invoices)
 - ✅ Configuration: Centralized TypeScript service
+- ✅ Test Coverage: ~40% with Jest framework
 
 ## 💰 Processing Costs
 

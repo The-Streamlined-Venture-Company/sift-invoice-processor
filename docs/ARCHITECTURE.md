@@ -45,19 +45,21 @@ graph TD
 
 ### Frontend
 - **Framework**: React 18.2 with Vite 7.1
-- **Language**: TypeScript/JavaScript hybrid (migration in progress)
+- **Language**: TypeScript (100% for pages and components)
 - **Routing**: React Router v6
 - **Styling**: Tailwind CSS 3.4
 - **Icons**: Lucide React
 - **State Management**: React Hooks + Context
 - **Date Handling**: date-fns
-- **Type Definitions**: Custom types in `src/types/index.ts`
+- **Type Definitions**: Comprehensive types in `src/types/` directory
 
 ### Backend
 - **Runtime**: Node.js with ES Modules
-- **Framework**: Express.js 4.21
+- **Framework**: Express.js 5.1
+- **Language**: TypeScript/JavaScript (60% migrated)
 - **Database**: Supabase (PostgreSQL)
-- **Authentication**: Client-based authorization
+- **Authentication**: JWT-ready with client-based authorization
+- **Testing**: Jest with 40% coverage
 - **AI Processing**: 
   - Mistral OCR (mistral-ocr-latest for high-accuracy text extraction)
   - Mistral Vision (pixtral-latest for image processing)
@@ -69,7 +71,8 @@ graph TD
   - Direct PDF handling via AI
   - ZIP file extraction (adm-zip)
   - Automatic processing of multiple invoices
-- **Security**: CORS, authorized sender validation
+- **Security**: CORS, authorized sender validation, webhook signatures
+- **Configuration**: Centralized TypeScript config service
 
 ### Infrastructure
 - **Development**: Vite dev server with proxy
@@ -82,18 +85,19 @@ graph TD
 ```
 sift/
 ├── src/                        # Application source code
-│   ├── api/                    # Backend API routes (JavaScript)
-│   │   ├── auth.js            # Authentication endpoints
+│   ├── api/                    # Backend API routes (mixed TS/JS)
+│   │   ├── auth.ts            # Authentication endpoints (TypeScript)
 │   │   ├── clients.js         # Client management
-│   │   ├── emails.js          # Email retrieval
-│   │   ├── invoices.js        # Invoice management
-│   │   ├── logs.js            # Processing logs
+│   │   ├── emails.ts          # Email retrieval (TypeScript)
+│   │   ├── invoices.ts        # Invoice management (TypeScript)
+│   │   ├── logs.ts            # Processing logs (TypeScript)
 │   │   └── webhook.js         # AgentMail webhook handler
-│   ├── services/              # Business logic services (JavaScript)
-│   │   ├── mistralOCRService.js # Mistral OCR processing
+│   ├── services/              # Business logic services (60% TypeScript)
+│   │   ├── mistralOCRService.ts # Mistral OCR processing (TypeScript)
 │   │   ├── emailProcessor.js  # Email processing pipeline
-│   │   ├── googleSheetsService.js # Sheets integration
-│   │   └── loggingService.js # Event logging
+│   │   ├── googleSheetsService.ts # Sheets integration (TypeScript)
+│   │   ├── loggingService.js # Event logging (TS syntax)
+│   │   └── config/            # Configuration service (TypeScript)
 │   ├── middleware/            # Express middleware
 │   │   ├── auth.js           # JWT authentication
 │   │   └── webhookAuth.js    # Webhook signature verification
@@ -109,19 +113,35 @@ sift/
 │   │   ├── Logs.tsx          # Activity log with thread grouping
 │   │   ├── Settings.tsx      # User settings
 │   │   └── AIConfig.tsx      # AI configuration
-│   ├── components/            # Reusable React components (mixed)
+│   ├── components/            # Reusable React components (100% TypeScript)
 │   │   ├── Layout.tsx        # App layout wrapper
 │   │   ├── InvoiceList.tsx  # Invoice listing
 │   │   └── EmailFeed.tsx     # Email list component
 │   └── types/                 # TypeScript definitions
+│       ├── api.ts            # API request/response types
+│       ├── email.ts          # Email processing types
+│       ├── mistral.ts        # OCR service types
+│       ├── googleSheets.ts   # Sheets integration types
+│       └── webhook.ts        # Webhook payload types
 │       └── index.ts          # Core type definitions
+├── tests/                     # Test files (Jest)
+│   ├── services/             # Service tests
+│   │   ├── emailProcessor.test.js
+│   │   ├── mistralOCRService.test.ts
+│   │   └── googleSheetsService.test.ts
+│   └── api/                  # API integration tests
+│       └── emails.test.ts
 ├── scripts/                   # Utility scripts
+│   ├── archive/              # Archived scripts (40+)
 │   ├── init-db.js            # Database initialization
 │   ├── test-zip.js           # ZIP extraction testing
 │   └── smart-email-monitor.js # Email polling service
 ├── server.js                  # Express server entry point
+├── jest.config.js            # Jest test configuration
+├── jest.setup.js             # Test environment setup
 ├── vite.config.js            # Vite configuration
 ├── tailwind.config.js        # Tailwind CSS config
+├── tsconfig.json             # TypeScript config
 ├── package.json              # Dependencies & scripts
 └── .env                      # Environment variables
 ```
