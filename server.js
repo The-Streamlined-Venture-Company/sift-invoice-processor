@@ -18,6 +18,10 @@ import fetch from 'node-fetch';
 
 dotenv.config();
 
+// Define global logger
+const logger = console;
+global.logger = logger;
+
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
