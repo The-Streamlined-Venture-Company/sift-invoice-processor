@@ -233,20 +233,26 @@ The recovery system:
 ```
 sift/
 ├── src/
-│   ├── pages/          # React pages
-│   ├── components/     # UI components
-│   ├── api/           # API routes
-│   ├── services/      # Business logic
-│   └── utils/         # Helpers
+│   ├── pages/          # React pages (TypeScript)
+│   ├── components/     # UI components (TypeScript)
+│   ├── api/           # API routes (migrating to TS)
+│   ├── services/      # Business logic (partial TS)
+│   ├── config/        # Configuration service (TypeScript)
+│   ├── types/         # TypeScript definitions
+│   └── utils/         # Helpers (mixed JS/TS)
 ├── scripts/
-│   ├── start-local-webhooks.js    # Automated webhook setup
-│   ├── check-and-recover.js       # Recovery system
-│   ├── update-agentmail-webhook.js # Webhook management
-│   └── test-webhook.js            # Testing utilities
+│   ├── archive/       # Archived test scripts (40+)
+│   └── *.js          # Active scripts (28)
 ├── docs/              # Documentation
 ├── supabase/         # Database migrations
 └── server.js         # Express server
 ```
+
+### 🔄 TypeScript Migration Status
+- ✅ Pages & Components: 100% TypeScript
+- 🔄 Services: 30% migrated (emailProcessor, loggingService)
+- 📝 API Routes: 0% (next phase)
+- ✅ Configuration: Centralized TypeScript service
 
 ## 💰 Processing Costs
 
