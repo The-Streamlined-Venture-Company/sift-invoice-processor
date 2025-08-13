@@ -1,19 +1,60 @@
 import AdmZip from 'adm-zip';
 
+// Types and Interfaces
+export interface ExtractedFile {
+  filename: string;
+  content: Buffer;
+  contentType: string;
+  size: number;
+  originalPath: string;
+}
+
+export interface ZipFileInfo {
+  name: string;
+  size: number;
+  type: string;
+}
+
+export interface ZipInfo {
+  totalFiles: number;
+  pdfCount: number;
+  imageCount: number;
+  otherCount: number;
+  files: ZipFileInfo[];
+}
+
+// Content type mapping
+type ContentType = 
+  | 'application/pdf'
+  | 'image/jpeg'
+  | 'image/png' 
+  | 'image/gif'
+  | 'image/bmp'
+  | 'image/tiff';
+
+// Logger interface to match the global logger used in the original file
+interface Logger {
+  info: (message: string) => void;
+  error: (message: string, error?: Error) => void;
+}
+
+// Declare global logger - this should match your actual logger implementation
+declare const logger: Logger;
+
 /**
  * Extract PDF and image files from a ZIP archive
  * 
- * @param {Buffer} zipBuffer - The ZIP file as a buffer
- * @param {string} filename - Original ZIP filename for logging
- * @returns {Array} Array of extracted files with their content
+ * @param zipBuffer - The ZIP file as a buffer
+ * @param filename - Original ZIP filename for logging
+ * @returns Array of extracted files with their content
  */
-export function extractInvoiceFiles(zipBuffer, filename) {
+export function extractInvoiceFiles(zipBuffer: Buffer, filename: string): ExtractedFile[] {
   logger.info(`📦 Extracting ZIP file: ${filename}`);
   
   try {
     const zip = new AdmZip(zipBuffer);
     const zipEntries = zip.getEntries();
-    const extractedFiles = [];
+    const extractedFiles: ExtractedFile[] = [];
     
     // File types we want to process for invoices
     const supportedTypes = [
@@ -57,10 +98,10 @@ export function extractInvoiceFiles(zipBuffer, filename) {
         const data = zipEntry.getData();
         
         // Get just the filename without the path
-        const fileName = entryName.split('/').pop().split('\\').pop();
+        const fileName = entryName.split('/').pop()?.split('\\').pop() || entryName;
         
         // Determine content type
-        let contentType;
+        let contentType: ContentType;
         if (extension === '.pdf') {
           contentType = 'application/pdf';
         } else if (['.jpg', '.jpeg'].includes(extension)) {
@@ -73,6 +114,9 @@ export function extractInvoiceFiles(zipBuffer, filename) {
           contentType = 'image/bmp';
         } else if (['.tiff', '.tif'].includes(extension)) {
           contentType = 'image/tiff';
+        } else {
+          // This should not happen due to supportedTypes check, but TypeScript needs this
+          contentType = 'application/pdf';
         }
         
         extractedFiles.push({
@@ -101,18 +145,19 @@ export function extractInvoiceFiles(zipBuffer, filename) {
     return extractedFiles;
     
   } catch (error) {
-    logger.error(`❌ Error extracting ZIP file: ${error.message}`);
-    throw new Error(`Failed to extract ZIP file: ${error.message}`);
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+    logger.error(`❌ Error extracting ZIP file: ${errorMessage}`);
+    throw new Error(`Failed to extract ZIP file: ${errorMessage}`);
   }
 }
 
 /**
  * Check if a file is a ZIP archive
  * 
- * @param {Buffer} buffer - File buffer to check
- * @returns {boolean} True if the file is a ZIP
+ * @param buffer - File buffer to check
+ * @returns True if the file is a ZIP
  */
-export function isZipFile(buffer) {
+export function isZipFile(buffer: Buffer): boolean {
   if (!buffer || buffer.length < 4) {
     return false;
   }
@@ -126,15 +171,15 @@ export function isZipFile(buffer) {
 /**
  * Get a readable summary of ZIP contents
  * 
- * @param {Buffer} zipBuffer - The ZIP file as a buffer
- * @returns {Object} Summary of ZIP contents
+ * @param zipBuffer - The ZIP file as a buffer
+ * @returns Summary of ZIP contents or null if error
  */
-export function getZipInfo(zipBuffer) {
+export function getZipInfo(zipBuffer: Buffer): ZipInfo | null {
   try {
     const zip = new AdmZip(zipBuffer);
     const zipEntries = zip.getEntries();
     
-    const info = {
+    const info: ZipInfo = {
       totalFiles: 0,
       pdfCount: 0,
       imageCount: 0,
@@ -157,8 +202,9 @@ export function getZipInfo(zipBuffer) {
           info.otherCount++;
         }
         
+        const fileName = name.split('/').pop()?.split('\\').pop() || name;
         info.files.push({
-          name: name.split('/').pop().split('\\').pop(),
+          name: fileName,
           size: zipEntry.header.size,
           type: extension
         });
@@ -168,7 +214,7 @@ export function getZipInfo(zipBuffer) {
     return info;
     
   } catch (error) {
-    logger.error('Error reading ZIP info:', error);
+    logger.error('Error reading ZIP info:', error instanceof Error ? error : new Error('Unknown error'));
     return null;
   }
 }

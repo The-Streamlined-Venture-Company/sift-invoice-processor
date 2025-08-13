@@ -3,12 +3,18 @@
  * Ensures proper currency codes even when AI fails to extract them
  */
 
+import { logger } from '../services/logger.js';
+
+interface InvoiceData {
+  currency?: string;
+  vendor?: string;
+  [key: string]: any;
+}
+
 /**
  * Detect currency from various clues in the invoice data
- * @param {object} data - The extracted invoice data
- * @returns {string} - ISO 4217 currency code (USD, GBP, EUR, etc.)
  */
-export function detectCurrency(data) {
+export function detectCurrency(data: InvoiceData | null): string {
   if (!data) return 'USD'; // Default fallback
   
   // If currency is already properly set, validate and return it
@@ -47,7 +53,7 @@ export function detectCurrency(data) {
   if (hasUSIndicators(data)) return 'USD';
   
   // Vendor-based detection
-  const vendorCurrencyMap = {
+  const vendorCurrencyMap: Record<string, string> = {
     'crown gas': 'GBP',
     'british gas': 'GBP',
     'bt': 'GBP',
@@ -73,10 +79,8 @@ export function detectCurrency(data) {
 
 /**
  * Normalize currency codes to ISO 4217 standard
- * @param {string} currency - The currency string to normalize
- * @returns {string|null} - Normalized currency code or null if invalid
  */
-function normalizeCurrencyCode(currency) {
+function normalizeCurrencyCode(currency: string | undefined | null): string | null {
   if (!currency) return null;
   
   const normalized = currency.toString().toUpperCase().trim();
@@ -94,7 +98,7 @@ function normalizeCurrencyCode(currency) {
   }
   
   // Common variations
-  const currencyMap = {
+  const currencyMap: Record<string, string> = {
     'POUNDS': 'GBP',
     'POUND': 'GBP',
     'STERLING': 'GBP',
@@ -118,7 +122,7 @@ function normalizeCurrencyCode(currency) {
 /**
  * Check for UK indicators in the data
  */
-function hasUKIndicators(data) {
+function hasUKIndicators(data: InvoiceData): boolean {
   const text = JSON.stringify(data).toLowerCase();
   const ukIndicators = [
     'united kingdom', 'uk', 'london', 'manchester', 'birmingham',
@@ -134,7 +138,7 @@ function hasUKIndicators(data) {
 /**
  * Check for EU indicators in the data
  */
-function hasEUIndicators(data) {
+function hasEUIndicators(data: InvoiceData): boolean {
   const text = JSON.stringify(data).toLowerCase();
   const euIndicators = [
     'germany', 'france', 'italy', 'spain', 'netherlands',
@@ -150,7 +154,7 @@ function hasEUIndicators(data) {
 /**
  * Check for US indicators in the data
  */
-function hasUSIndicators(data) {
+function hasUSIndicators(data: InvoiceData): boolean {
   const text = JSON.stringify(data).toLowerCase();
   const usIndicators = [
     'united states', 'usa', 'u.s.', 'us',
@@ -167,7 +171,7 @@ function hasUSIndicators(data) {
 /**
  * Check for Canadian indicators
  */
-function hasCanadianIndicators(data) {
+function hasCanadianIndicators(data: InvoiceData): boolean {
   const text = JSON.stringify(data).toLowerCase();
   const canadianIndicators = [
     'canada', 'canadian', 'toronto', 'vancouver', 'montreal',
@@ -182,7 +186,7 @@ function hasCanadianIndicators(data) {
 /**
  * Check for Australian indicators
  */
-function hasAustralianIndicators(data) {
+function hasAustralianIndicators(data: InvoiceData): boolean {
   const text = JSON.stringify(data).toLowerCase();
   const australianIndicators = [
     'australia', 'australian', 'sydney', 'melbourne', 'brisbane',
@@ -196,10 +200,8 @@ function hasAustralianIndicators(data) {
 
 /**
  * Ensure extracted data has proper currency
- * @param {object} data - The extracted invoice data
- * @returns {object} - Data with currency field guaranteed
  */
-export function ensureCurrency(data) {
+export function ensureCurrency(data: InvoiceData | null): InvoiceData | null {
   if (!data) return data;
   
   const dataCopy = { ...data };

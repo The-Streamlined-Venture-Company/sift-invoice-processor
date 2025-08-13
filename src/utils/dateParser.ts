@@ -3,12 +3,31 @@
  * This ensures database compatibility regardless of how AI extracts dates
  */
 
+import { logger } from '../services/logger.js';
+
+interface InvoiceData {
+  date?: string | null;
+  due_date?: string | null;
+  invoice_date?: string | null;
+  billing_date?: string | null;
+  payment_date?: string | null;
+  line_items?: Array<{
+    date?: string | null;
+    service_date?: string | null;
+    [key: string]: any;
+  }>;
+  [key: string]: any;
+}
+
+interface DatePattern {
+  regex: RegExp;
+  handler: (match: RegExpMatchArray) => string | null;
+}
+
 /**
  * Parse various date formats and convert to ISO format
- * @param {string|null} dateString - The date string to parse
- * @returns {string|null} - ISO formatted date (YYYY-MM-DD) or null if invalid
  */
-export function parseToISO(dateString) {
+export function parseToISO(dateString: string | null | undefined): string | null {
   if (!dateString || dateString === 'null' || dateString === 'undefined') {
     return null;
   }
@@ -25,12 +44,12 @@ export function parseToISO(dateString) {
   let cleaned = dateString.replace(/(\d+)(st|nd|rd|th)/gi, '$1');
   
   // Common date patterns to try
-  const patterns = [
+  const patterns: DatePattern[] = [
     // "5 August 2025" or "5th August 2025"
     {
       regex: /(\d{1,2})\s+(January|February|March|April|May|June|July|August|September|October|November|December)\s+(\d{4})/i,
       handler: (match) => {
-        const months = {
+        const months: Record<string, string> = {
           'january': '01', 'february': '02', 'march': '03', 'april': '04',
           'may': '05', 'june': '06', 'july': '07', 'august': '08',
           'september': '09', 'october': '10', 'november': '11', 'december': '12'
@@ -45,7 +64,7 @@ export function parseToISO(dateString) {
     {
       regex: /(January|February|March|April|May|June|July|August|September|October|November|December)\s+(\d{1,2}),?\s+(\d{4})/i,
       handler: (match) => {
-        const months = {
+        const months: Record<string, string> = {
           'january': '01', 'february': '02', 'march': '03', 'april': '04',
           'may': '05', 'june': '06', 'july': '07', 'august': '08',
           'september': '09', 'october': '10', 'november': '11', 'december': '12'
@@ -99,7 +118,7 @@ export function parseToISO(dateString) {
     {
       regex: /(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\w*\s+(\d{1,2}),?\s+(\d{4})/i,
       handler: (match) => {
-        const monthMap = {
+        const monthMap: Record<string, string> = {
           'jan': '01', 'feb': '02', 'mar': '03', 'apr': '04',
           'may': '05', 'jun': '06', 'jul': '07', 'aug': '08',
           'sep': '09', 'oct': '10', 'nov': '11', 'dec': '12'
@@ -114,7 +133,7 @@ export function parseToISO(dateString) {
     {
       regex: /(\d{1,2})\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\w*\s+(\d{4})/i,
       handler: (match) => {
-        const monthMap = {
+        const monthMap: Record<string, string> = {
           'jan': '01', 'feb': '02', 'mar': '03', 'apr': '04',
           'may': '05', 'jun': '06', 'jul': '07', 'aug': '08',
           'sep': '09', 'oct': '10', 'nov': '11', 'dec': '12'
@@ -161,20 +180,18 @@ export function parseToISO(dateString) {
 
 /**
  * Normalize extracted invoice data to ensure all dates are in ISO format
- * @param {object} data - The extracted invoice data
- * @returns {object} - Data with normalized dates
  */
-export function normalizeDates(data) {
+export function normalizeDates(data: InvoiceData | null): InvoiceData | null {
   if (!data) return data;
   
   const normalized = { ...data };
   
   // Fields that should be dates
-  const dateFields = ['date', 'due_date', 'invoice_date', 'billing_date', 'payment_date'];
+  const dateFields: Array<keyof InvoiceData> = ['date', 'due_date', 'invoice_date', 'billing_date', 'payment_date'];
   
   dateFields.forEach(field => {
     if (normalized[field]) {
-      normalized[field] = parseToISO(normalized[field]);
+      normalized[field] = parseToISO(normalized[field] as string);
     }
   });
   

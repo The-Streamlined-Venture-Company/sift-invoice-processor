@@ -1,12 +1,39 @@
 import { PDFDocument } from 'pdf-lib';
 
+// Types and Interfaces
+export interface PageRange {
+  start: number;
+  end: number;
+}
+
+export interface PDFChunk {
+  buffer: Buffer;
+  pageRange: PageRange;
+  totalPages: number;
+  chunkIndex: number;
+  totalChunks: number;
+  error?: string;
+}
+
+// Logger interface to match the global logger used in the original file
+interface Logger {
+  info: (message: string) => void;
+  error: (message: string, error?: Error) => void;
+}
+
+// Declare global logger - this should match your actual logger implementation
+declare const logger: Logger;
+
 /**
  * Split a PDF into smaller chunks for better processing
- * @param {Buffer} pdfBuffer - The PDF buffer to split
- * @param {number} maxPagesPerChunk - Maximum pages per chunk (default 25)
- * @returns {Promise<Array>} Array of PDF chunks with metadata
+ * @param pdfBuffer - The PDF buffer to split
+ * @param maxPagesPerChunk - Maximum pages per chunk (default 25)
+ * @returns Array of PDF chunks with metadata
  */
-export async function splitPDFIntoChunks(pdfBuffer, maxPagesPerChunk = 25) {
+export async function splitPDFIntoChunks(
+  pdfBuffer: Buffer, 
+  maxPagesPerChunk: number = 25
+): Promise<PDFChunk[]> {
   try {
     // Load the PDF
     const pdfDoc = await PDFDocument.load(pdfBuffer);
@@ -29,7 +56,7 @@ export async function splitPDFIntoChunks(pdfBuffer, maxPagesPerChunk = 25) {
     const numChunks = Math.ceil(totalPages / maxPagesPerChunk);
     logger.info(`📊 Splitting into ${numChunks} chunks of max ${maxPagesPerChunk} pages each`);
     
-    const chunks = [];
+    const chunks: PDFChunk[] = [];
     
     for (let i = 0; i < numChunks; i++) {
       const startPage = i * maxPagesPerChunk;
@@ -62,7 +89,9 @@ export async function splitPDFIntoChunks(pdfBuffer, maxPagesPerChunk = 25) {
     
     return chunks;
   } catch (error) {
-    logger.error('Error splitting PDF:', error);
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+    logger.error('Error splitting PDF:', error instanceof Error ? error : new Error(errorMessage));
+    
     // If splitting fails, return the original
     return [{
       buffer: pdfBuffer,
@@ -70,23 +99,24 @@ export async function splitPDFIntoChunks(pdfBuffer, maxPagesPerChunk = 25) {
       totalPages: -1,
       chunkIndex: 0,
       totalChunks: 1,
-      error: error.message
+      error: errorMessage
     }];
   }
 }
 
 /**
  * Check if a PDF should be split based on page count
- * @param {Buffer} pdfBuffer - The PDF buffer to check
- * @returns {Promise<boolean>} Whether the PDF should be split
+ * @param pdfBuffer - The PDF buffer to check
+ * @param threshold - Page count threshold for splitting (default 25)
+ * @returns Whether the PDF should be split
  */
-export async function shouldSplitPDF(pdfBuffer, threshold = 25) {
+export async function shouldSplitPDF(pdfBuffer: Buffer, threshold: number = 25): Promise<boolean> {
   try {
     const pdfDoc = await PDFDocument.load(pdfBuffer);
     const pageCount = pdfDoc.getPageCount();
     return pageCount > threshold;
   } catch (error) {
-    logger.error('Error checking PDF:', error);
+    logger.error('Error checking PDF:', error instanceof Error ? error : new Error('Unknown error'));
     return false;
   }
 }

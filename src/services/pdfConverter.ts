@@ -1,15 +1,20 @@
 import { pdf } from 'pdf-to-img';
+import { logger } from './logger.js';
+
+interface ConvertedImage {
+  type: string;
+  data: string;
+  pageNumber: number;
+}
 
 /**
  * Convert PDF buffer to images (one per page)
- * @param {Buffer} pdfBuffer - PDF file buffer
- * @returns {Promise<Array>} Array of base64 encoded images
  */
-export async function convertPDFToImages(pdfBuffer) {
+export async function convertPDFToImages(pdfBuffer: Buffer): Promise<ConvertedImage[]> {
   try {
     logger.info('Converting PDF to images...');
     
-    const images = [];
+    const images: ConvertedImage[] = [];
     let pageNum = 0;
     
     // Convert PDF buffer to images

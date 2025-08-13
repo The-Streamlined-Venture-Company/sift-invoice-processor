@@ -1,6 +1,19 @@
 import crypto from 'crypto';
+import { Request, Response, NextFunction } from 'express';
+import { logger } from '../services/logger.js';
 
-export const verifyWebhookSignature = (req, res, next) => {
+interface WebhookRequest extends Request {
+  headers: {
+    'x-agentmail-signature'?: string;
+    [key: string]: string | string[] | undefined;
+  };
+}
+
+export const verifyWebhookSignature = (
+  req: WebhookRequest, 
+  res: Response, 
+  next: NextFunction
+): void | Response => {
   try {
     const webhookSecret = process.env.AGENTMAIL_WEBHOOK_SECRET;
     
