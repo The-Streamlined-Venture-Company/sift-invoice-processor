@@ -25,7 +25,7 @@ interface CurrencyFilter {
 export default function InvoiceList(): JSX.Element {
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [filteredInvoices, setFilteredInvoices] = useState<Invoice[]>([]);
-  const [stats, setStats] = useState<{ by_currency: CurrencyFilter } | null>(null);
+  const [stats, setStats] = useState<{ by_currency: CurrencyFilter } | null>({ by_currency: {} });
   const [loading, setLoading] = useState<boolean>(true);
   const [filter, setFilter] = useState<string>('all');
   const [timeFrame, setTimeFrame] = useState<TimeFrame>('last-3-months');
@@ -190,11 +190,16 @@ export default function InvoiceList(): JSX.Element {
   const fetchStats = async (): Promise<void> => {
     try {
       const data = await api.getInvoiceStats();
-      if (data.success) {
+      if (data?.stats) {
         setStats(data.stats);
+      } else if (data?.success !== false) {
+        // If no stats returned, keep default empty stats
+        setStats({ by_currency: {} });
       }
     } catch (error) {
       console.error('Error fetching stats:', error);
+      // Keep default empty stats on error
+      setStats({ by_currency: {} });
     }
   };
 
@@ -344,7 +349,7 @@ export default function InvoiceList(): JSX.Element {
               >
                 All Currencies
               </button>
-              {stats && Object.keys(stats.by_currency).map(currency => (
+              {stats?.by_currency && Object.keys(stats.by_currency).map(currency => (
                 <button
                   key={currency}
                   onClick={() => setFilter(currency)}
@@ -354,7 +359,7 @@ export default function InvoiceList(): JSX.Element {
                       : 'bg-gray-50 text-gray-600 hover:bg-gray-100'
                   }`}
                 >
-                  {currency} ({stats.by_currency[currency].count})
+                  {currency} ({stats?.by_currency?.[currency]?.count || 0})
                 </button>
               ))}
             </div>
