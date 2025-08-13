@@ -54,13 +54,15 @@ graph TD
 - **Type Definitions**: Comprehensive types in `src/types/` directory
 
 ### Backend
-- **Runtime**: Node.js with ES Modules
+- **Runtime**: Node.js 18+ with ES Modules
 - **Framework**: Express.js 5.1
-- **Language**: TypeScript/JavaScript (60% migrated)
+- **Language**: TypeScript/JavaScript (70% migrated)
+- **Architecture**: Service-oriented with modular components
 - **Database**: Supabase (PostgreSQL) with Repository Pattern
 - **Authentication**: JWT-ready with client-based authorization
-- **Testing**: Jest with 100+ test cases (40% coverage)
+- **Testing**: Jest with 100+ test cases
 - **Logging**: Production-ready structured logging with context tracking
+- **Queue System**: Priority-based job processing with retry logic
 - **AI Processing**: 
   - Mistral OCR (mistral-ocr-latest for high-accuracy text extraction)
   - Mistral Vision (pixtral-latest for image processing)
@@ -99,11 +101,20 @@ sift/
 │   │   ├── invoices.ts        # Invoice management (TypeScript)
 │   │   ├── logs.ts            # Processing logs (TypeScript)
 │   │   └── webhook.js         # AgentMail webhook handler
-│   ├── services/              # Business logic services (60% TypeScript)
-│   │   ├── mistralOCRService.ts # Mistral OCR processing (TypeScript)
-│   │   ├── emailProcessor.js  # Email processing pipeline
-│   │   ├── googleSheetsService.ts # Sheets integration (TypeScript)
-│   │   ├── loggingService.js # Event logging (TS syntax)
+│   ├── services/              # Business logic services (70% TypeScript)
+│   │   ├── emailProcessor.ts  # Main orchestrator (TypeScript)
+│   │   ├── attachmentService.ts # File handling & ZIP extraction
+│   │   ├── threadingService.ts # Email conversation threading
+│   │   ├── extractionService.ts # Document extraction orchestration
+│   │   ├── notificationService.ts # Webhooks & alerts
+│   │   ├── queueService.ts    # Job queue management
+│   │   ├── documentService.ts # Document type routing
+│   │   ├── documentProcessor.ts # Base processor class
+│   │   ├── invoiceProcessor.ts # Invoice-specific processor
+│   │   ├── exportService.ts   # Multi-format export (Phase 2)
+│   │   ├── mistralOCRService.ts # Mistral OCR processing
+│   │   ├── googleSheetsService.ts # Sheets integration
+│   │   ├── loggingService.js  # Event logging
 │   │   └── logger.ts          # Structured logging service
 │   ├── repositories/          # Database repository pattern
 │   │   └── database.repository.ts # Type-safe DB operations
