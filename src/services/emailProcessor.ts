@@ -412,4 +412,9 @@ export const processEmailAsync = (
   clientIdentifier: string
 ) => emailProcessor.processEmailAsync(emailData, clientIdentifier);
 
+export const reprocessEmail = (
+  emailId: string,
+  clientId?: string
+) => emailProcessor.reprocessEmail(emailId);
+
 export default emailProcessor;

@@ -4,12 +4,11 @@
  */
 
 import { DocumentProcessor, DocumentSchema, ProcessingResult } from './documentProcessor.js';
-import { DocumentType } from './documentService.js';
 import { logger } from './logger.js';
 
 // Invoice-specific schema
 const invoiceSchema: DocumentSchema = {
-  type: DocumentType.INVOICE,
+  type: 'invoice',
   requiredFields: [
     'vendor',
     'total'

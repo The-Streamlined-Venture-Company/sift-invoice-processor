@@ -177,7 +177,7 @@ export default function InvoiceList(): JSX.Element {
   const fetchInvoices = async (): Promise<void> => {
     try {
       const data = await api.getInvoices();
-      if (data.success) {
+      if (data.invoices) {
         setInvoices(data.invoices);
       }
     } catch (error) {
@@ -261,7 +261,6 @@ export default function InvoiceList(): JSX.Element {
                   onClick={(e: React.MouseEvent) => {
                     e.stopPropagation();
                     setShowTimeDropdown(!showTimeDropdown);
-                    setShowExportDropdown(false);
                   }}
                   className="flex items-center gap-2 px-3 py-1.5 bg-gray-50 text-gray-700 rounded-md hover:bg-gray-100 text-sm font-medium"
                 >
