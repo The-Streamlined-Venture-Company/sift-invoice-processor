@@ -1,303 +1,402 @@
 /**
- * Export API Endpoints
- * Handles exporting invoices to various formats
+ * Export API endpoints
+ * Handles document export to various formats
  */
 
-import express, { Request, Response } from 'express';
-import { exportService, ExportFormat } from '../services/exportService.js';
+import express from 'express';
 import { authenticateUser } from '../middleware/auth.js';
-import { validate } from '../middleware/validation.js';
-import { rateLimiters } from '../middleware/rateLimiter.js';
-import { logger } from '../services/logger.js';
+import { exportService, ExportFormat, ExportConfig } from '../services/exportService.js';
 import { db } from '../repositories/database.repository.js';
+import { logger } from '../services/logger.js';
 
 const router = express.Router();
 
-// Validation schema for export requests
-const exportValidation = {
-  body: {
-    format: { 
-      required: true, 
-      type: 'string', 
-      enum: Object.values(ExportFormat) 
-    },
-    invoiceIds: { 
-      type: 'array', 
-      items: { type: 'string' },
-      maxItems: 1000 
-    },
-    options: { 
-      type: 'object' 
-    }
-  }
-};
-
 /**
- * GET /api/export/formats
- * Get available export formats
+ * Export documents to Excel
  */
-router.get('/formats', authenticateUser, async (req: Request, res: Response) => {
+router.post('/excel', authenticateUser, async (req, res) => {
   try {
-    const formats = exportService.getAvailableFormats();
-    
-    // Get client configuration to show which formats are configured
-    const client = await db.clients.findById((req as any).clientId);
-    
-    const formatsWithStatus = formats.map(format => ({
-      format,
-      available: true,
-      configured: format === ExportFormat.GOOGLE_SHEETS 
-        ? !!client?.google_sheet_id
-        : true
-    }));
+    const clientId = req.clientId;
+    const { document_ids, filters, filename } = req.body;
 
-    res.json({
-      success: true,
-      formats: formatsWithStatus
+    logger.info('Excel export requested', { 
+      clientId, 
+      documentCount: document_ids?.length,
+      filters 
     });
+
+    // Get documents to export
+    const documents = await getDocumentsForExport(clientId, document_ids, filters);
+    
+    if (documents.length === 0) {
+      return res.status(404).json({
+        success: false,
+        error: 'No documents found to export'
+      });
+    }
+
+    // Export using the service
+    const config: ExportConfig = {
+      format: ExportFormat.EXCEL,
+      clientId,
+      destination: filename
+    };
+
+    const result = await exportService.export(
+      documents.map(d => d.id),
+      config
+    );
+
+    if (!result.success) {
+      return res.status(500).json({
+        success: false,
+        errors: result.errors
+      });
+    }
+
+    // Send file as download
+    const buffer = result.metadata?.buffer;
+    if (buffer) {
+      res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+      res.setHeader('Content-Disposition', `attachment; filename="${result.destination}"`);
+      res.setHeader('Content-Length', buffer.length);
+      return res.send(buffer);
+    }
+
+    res.json(result);
   } catch (error) {
-    logger.error('Failed to get export formats', error as Error);
-    res.status(500).json({ 
-      success: false, 
-      error: 'Failed to retrieve export formats' 
+    logger.error('Excel export failed:', error);
+    res.status(500).json({
+      success: false,
+      error: 'Export failed'
     });
   }
 });
 
 /**
- * POST /api/export
- * Export invoices to specified format
+ * Export documents to CSV
  */
-router.post(
-  '/',
-  authenticateUser,
-  rateLimiters.api,
-  validate('export' as any), // Add to validation schemas
-  async (req: Request, res: Response) => {
-    try {
-      const { format, invoiceIds, options } = req.body;
-      const clientId = (req as any).clientId;
+router.post('/csv', authenticateUser, async (req, res) => {
+  try {
+    const clientId = req.clientId;
+    const { document_ids, filters, filename } = req.body;
 
-      logger.info('Export request received', {
-        clientId,
-        format,
-        invoiceCount: invoiceIds?.length || 0
-      });
+    logger.info('CSV export requested', { 
+      clientId, 
+      documentCount: document_ids?.length,
+      filters 
+    });
 
-      // If no specific invoices provided, export all unprocessed
-      const exportConfig = {
-        format,
-        clientId,
-        options: options || {}
-      };
-
-      let result;
-      if (invoiceIds && invoiceIds.length > 0) {
-        result = await exportService.export(invoiceIds, exportConfig);
-      } else {
-        result = await exportService.exportUnprocessed(exportConfig);
-      }
-
-      if (result.success) {
-        res.json({
-          success: true,
-          ...result
-        });
-      } else {
-        res.status(400).json({
-          success: false,
-          ...result
-        });
-      }
-    } catch (error) {
-      logger.error('Export failed', error as Error, {
-        clientId: (req as any).clientId,
-        format: req.body.format
-      });
-      
-      res.status(500).json({ 
-        success: false, 
-        error: 'Export failed',
-        details: (error as Error).message
+    // Get documents to export
+    const documents = await getDocumentsForExport(clientId, document_ids, filters);
+    
+    if (documents.length === 0) {
+      return res.status(404).json({
+        success: false,
+        error: 'No documents found to export'
       });
     }
+
+    // Export using the service
+    const config: ExportConfig = {
+      format: ExportFormat.CSV,
+      clientId,
+      destination: filename
+    };
+
+    const result = await exportService.export(
+      documents.map(d => d.id),
+      config
+    );
+
+    if (!result.success) {
+      return res.status(500).json({
+        success: false,
+        errors: result.errors
+      });
+    }
+
+    // Send file as download
+    const buffer = result.metadata?.buffer;
+    if (buffer) {
+      res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+      res.setHeader('Content-Disposition', `attachment; filename="${result.destination}"`);
+      res.setHeader('Content-Length', buffer.length);
+      return res.send(buffer);
+    }
+
+    res.json(result);
+  } catch (error) {
+    logger.error('CSV export failed:', error);
+    res.status(500).json({
+      success: false,
+      error: 'Export failed'
+    });
   }
-);
+});
 
 /**
- * GET /api/export/status/:format
- * Check export configuration status for a specific format
+ * Export documents to JSON
  */
-router.get(
-  '/status/:format',
-  authenticateUser,
-  async (req: Request, res: Response) => {
-    try {
-      const { format } = req.params;
-      const clientId = (req as any).clientId;
+router.post('/json', authenticateUser, async (req, res) => {
+  try {
+    const clientId = req.clientId;
+    const { document_ids, filters, filename } = req.body;
 
-      if (!Object.values(ExportFormat).includes(format as ExportFormat)) {
-        return res.status(400).json({
-          success: false,
-          error: 'Invalid export format'
-        });
-      }
+    logger.info('JSON export requested', { 
+      clientId, 
+      documentCount: document_ids?.length,
+      filters 
+    });
 
-      const client = await db.clients.findById(clientId);
-      
-      let status = {
-        format,
-        supported: exportService.isFormatSupported(format as ExportFormat),
-        configured: false,
-        configuration: {} as any
-      };
-
-      // Check format-specific configuration
-      switch (format) {
-        case ExportFormat.GOOGLE_SHEETS:
-          status.configured = !!client?.google_sheet_id;
-          status.configuration = {
-            spreadsheetId: client?.google_sheet_id,
-            range: client?.google_sheet_range
-          };
-          break;
-          
-        case ExportFormat.EXCEL:
-        case ExportFormat.CSV:
-        case ExportFormat.JSON:
-          status.configured = true; // Always available
-          break;
-          
-        case ExportFormat.GOOGLE_DOCS:
-          // Would check for Google API credentials
-          status.configured = !!process.env.GOOGLE_CLIENT_ID;
-          break;
-          
-        default:
-          status.configured = false;
-      }
-
-      res.json({
-        success: true,
-        ...status
-      });
-    } catch (error) {
-      logger.error('Failed to get export status', error as Error);
-      res.status(500).json({ 
-        success: false, 
-        error: 'Failed to check export status' 
+    // Get documents to export
+    const documents = await getDocumentsForExport(clientId, document_ids, filters);
+    
+    if (documents.length === 0) {
+      return res.status(404).json({
+        success: false,
+        error: 'No documents found to export'
       });
     }
+
+    // Export using the service
+    const config: ExportConfig = {
+      format: ExportFormat.JSON,
+      clientId,
+      destination: filename
+    };
+
+    const result = await exportService.export(
+      documents.map(d => d.id),
+      config
+    );
+
+    if (!result.success) {
+      return res.status(500).json({
+        success: false,
+        errors: result.errors
+      });
+    }
+
+    // Send file as download or return JSON directly
+    const buffer = result.metadata?.buffer;
+    if (buffer) {
+      res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      res.setHeader('Content-Disposition', `attachment; filename="${result.destination}"`);
+      res.setHeader('Content-Length', buffer.length);
+      return res.send(buffer);
+    }
+
+    res.json(result);
+  } catch (error) {
+    logger.error('JSON export failed:', error);
+    res.status(500).json({
+      success: false,
+      error: 'Export failed'
+    });
   }
-);
+});
 
 /**
- * GET /api/export/history
- * Get export history for the client
+ * Export documents to Google Sheets
  */
-router.get(
-  '/history',
-  authenticateUser,
-  async (req: Request, res: Response) => {
-    try {
-      const clientId = (req as any).clientId;
-      const limit = parseInt(req.query.limit as string) || 50;
-      
-      // Get recent processing logs related to exports
-      const logs = await db.logs.getRecentLogs(168); // Last week
-      
-      const exportLogs = logs.filter(log => 
-        log.event_type.includes('export') && 
-        log.details?.clientId === clientId
-      );
+router.post('/google-sheets', authenticateUser, async (req, res) => {
+  try {
+    const clientId = req.clientId;
+    const { document_ids, filters } = req.body;
 
-      res.json({
-        success: true,
-        exports: exportLogs.map(log => ({
-          timestamp: log.timestamp,
-          format: log.details?.format,
-          recordsExported: log.details?.count,
-          status: log.details?.success ? 'success' : 'failed'
-        }))
-      });
-    } catch (error) {
-      logger.error('Failed to get export history', error as Error);
-      res.status(500).json({ 
-        success: false, 
-        error: 'Failed to retrieve export history' 
+    logger.info('Google Sheets export requested', { 
+      clientId, 
+      documentCount: document_ids?.length,
+      filters 
+    });
+
+    // Check if client has Google Sheets configured
+    const client = await db.clients.findById(clientId);
+    if (!client?.google_sheet_id) {
+      return res.status(400).json({
+        success: false,
+        error: 'Google Sheets not configured for this client'
       });
     }
+
+    // Get documents to export
+    const documents = await getDocumentsForExport(clientId, document_ids, filters);
+    
+    if (documents.length === 0) {
+      return res.status(404).json({
+        success: false,
+        error: 'No documents found to export'
+      });
+    }
+
+    // Export using the service
+    const config: ExportConfig = {
+      format: ExportFormat.GOOGLE_SHEETS,
+      clientId,
+      destination: client.google_sheet_id
+    };
+
+    const result = await exportService.export(
+      documents.map(d => d.id),
+      config
+    );
+
+    res.json(result);
+  } catch (error) {
+    logger.error('Google Sheets export failed:', error);
+    res.status(500).json({
+      success: false,
+      error: 'Export failed'
+    });
   }
-);
+});
 
 /**
- * POST /api/export/download
- * Download exported file (for formats that generate files)
+ * Get available export formats for client
  */
-router.post(
-  '/download',
-  authenticateUser,
-  rateLimiters.api,
-  async (req: Request, res: Response) => {
-    try {
-      const { format, invoiceIds } = req.body;
-      const clientId = (req as any).clientId;
-
-      // Only allow download for file-based formats
-      const downloadableFormats = [
-        ExportFormat.EXCEL,
-        ExportFormat.CSV,
-        ExportFormat.JSON,
-        ExportFormat.PDF
-      ];
-
-      if (!downloadableFormats.includes(format)) {
-        return res.status(400).json({
-          success: false,
-          error: 'Format does not support direct download'
-        });
+router.get('/formats', authenticateUser, async (req, res) => {
+  try {
+    const clientId = req.clientId;
+    
+    // Get client configuration
+    const client = await db.clients.findById(clientId);
+    
+    // Determine available formats
+    const formats = [
+      { 
+        format: ExportFormat.EXCEL, 
+        label: 'Excel (.xlsx)',
+        available: true 
+      },
+      { 
+        format: ExportFormat.CSV, 
+        label: 'CSV (.csv)',
+        available: true 
+      },
+      { 
+        format: ExportFormat.JSON, 
+        label: 'JSON (.json)',
+        available: true 
+      },
+      { 
+        format: ExportFormat.GOOGLE_SHEETS, 
+        label: 'Google Sheets',
+        available: !!client?.google_sheet_id 
+      },
+      { 
+        format: ExportFormat.PDF, 
+        label: 'PDF (Coming Soon)',
+        available: false 
+      },
+      { 
+        format: ExportFormat.QUICKBOOKS, 
+        label: 'QuickBooks (Coming Soon)',
+        available: false 
+      },
+      { 
+        format: ExportFormat.XERO, 
+        label: 'Xero (Coming Soon)',
+        available: false 
       }
+    ];
 
-      // Export to get the file content
-      const result = await exportService.export(invoiceIds || [], {
-        format,
-        clientId,
-        options: { download: true }
-      });
-
-      if (!result.success || !result.metadata?.content) {
-        return res.status(400).json({
-          success: false,
-          error: 'Failed to generate export file'
-        });
-      }
-
-      // Set appropriate headers for download
-      const filename = result.metadata.fileName || 'export';
-      const contentType = {
-        [ExportFormat.EXCEL]: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-        [ExportFormat.CSV]: 'text/csv',
-        [ExportFormat.JSON]: 'application/json',
-        [ExportFormat.PDF]: 'application/pdf'
-      }[format] || 'application/octet-stream';
-
-      res.setHeader('Content-Type', contentType);
-      res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
-      
-      // Send the file content
-      if (typeof result.metadata.content === 'string') {
-        res.send(result.metadata.content);
-      } else {
-        res.send(Buffer.from(result.metadata.content));
-      }
-    } catch (error) {
-      logger.error('Download failed', error as Error);
-      res.status(500).json({ 
-        success: false, 
-        error: 'Download failed' 
-      });
-    }
+    res.json({
+      success: true,
+      formats
+    });
+  } catch (error) {
+    logger.error('Failed to get export formats:', error);
+    res.status(500).json({
+      success: false,
+      error: 'Failed to get export formats'
+    });
   }
-);
+});
+
+/**
+ * Get export history
+ */
+router.get('/history', authenticateUser, async (req, res) => {
+  try {
+    const clientId = req.clientId;
+    const { limit = 50, offset = 0 } = req.query;
+
+    // This would query an export_history table
+    // For now, return empty array
+    const history: any[] = [];
+
+    res.json({
+      success: true,
+      history,
+      total: 0
+    });
+  } catch (error) {
+    logger.error('Failed to get export history:', error);
+    res.status(500).json({
+      success: false,
+      error: 'Failed to get export history'
+    });
+  }
+});
+
+/**
+ * Helper function to get documents for export
+ */
+async function getDocumentsForExport(
+  clientId: string,
+  documentIds?: string[],
+  filters?: any
+): Promise<any[]> {
+  if (documentIds && documentIds.length > 0) {
+    // Get specific documents
+    const documents = [];
+    for (const id of documentIds) {
+      const doc = await db.invoices.findById(id);
+      if (doc) {
+        // Verify ownership
+        const email = await db.emails.findById(doc.email_id);
+        if (email?.client_id === clientId) {
+          documents.push(doc);
+        }
+      }
+    }
+    return documents;
+  } else if (filters) {
+    // Get documents based on filters
+    let query: any = {};
+    
+    if (filters.document_type) {
+      query.document_type = filters.document_type;
+    }
+    
+    if (filters.date_range) {
+      // Add date filtering
+      // This would need to be implemented in the repository
+    }
+    
+    // For now, get all documents for the client
+    const emails = await db.emails.findAll({ client_id: clientId });
+    const documents = [];
+    
+    for (const email of emails) {
+      const invoices = await db.invoices.findByEmailId(email.id);
+      documents.push(...invoices);
+    }
+    
+    return documents;
+  } else {
+    // Get all documents for client
+    const emails = await db.emails.findAll({ client_id: clientId });
+    const documents = [];
+    
+    for (const email of emails) {
+      const invoices = await db.invoices.findByEmailId(email.id);
+      documents.push(...invoices);
+    }
+    
+    return documents;
+  }
+}
 
 export default router;

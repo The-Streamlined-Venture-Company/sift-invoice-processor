@@ -6,6 +6,7 @@
 import { logger } from './logger.js';
 import { db } from '../repositories/database.repository.js';
 import type { Invoice } from '../repositories/database.repository';
+import * as XLSX from 'xlsx';
 
 // Export format types
 export enum ExportFormat {
@@ -234,34 +235,69 @@ export class ExcelExporter implements IExporter {
 
   async export(invoices: Invoice[], config: ExportConfig): Promise<ExportResult> {
     try {
-      const XLSX = await import('xlsx');
-      
-      // Convert invoices to worksheet data
+      // Convert invoices to worksheet data with all fields
       const worksheetData = invoices.map(inv => ({
-        'Invoice Number': inv.data.invoice_number || '',
-        'Date': inv.data.invoice_date || '',
-        'Vendor': inv.data.vendor || '',
-        'Customer': inv.data.customer_name || '',
-        'Total': inv.data.total || '',
-        'Currency': inv.data.currency || 'USD',
-        'Status': inv.data.status || '',
-        'Description': inv.data.description || '',
-        'Confidence': inv.confidence || 0
+        'Invoice Number': inv.data?.invoice_number || inv.reference_number || '',
+        'Date': inv.data?.invoice_date || inv.document_date || '',
+        'Due Date': inv.data?.due_date || '',
+        'Vendor': inv.data?.vendor || inv.parties?.from || '',
+        'Vendor Address': inv.data?.vendor_address || '',
+        'Customer': inv.data?.customer_name || inv.parties?.to || '',
+        'Customer Address': inv.data?.customer_address || '',
+        'Subtotal': inv.data?.subtotal || '',
+        'Tax': inv.data?.tax || '',
+        'Total': inv.data?.total || '',
+        'Currency': inv.data?.currency || 'USD',
+        'Payment Terms': inv.data?.payment_terms || '',
+        'PO Number': inv.data?.po_number || '',
+        'Description': inv.data?.description || '',
+        'Line Items': inv.data?.line_items ? JSON.stringify(inv.data.line_items) : '',
+        'Confidence': inv.confidence || 0,
+        'Document Type': inv.document_type || 'invoice',
+        'Filename': inv.filename || '',
+        'Processed Date': inv.created_at || ''
       }));
 
       // Create workbook and worksheet
       const worksheet = XLSX.utils.json_to_sheet(worksheetData);
       const workbook = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(workbook, worksheet, 'Invoices');
+      
+      // Set column widths
+      const cols = [
+        { wch: 15 }, // Invoice Number
+        { wch: 12 }, // Date
+        { wch: 12 }, // Due Date
+        { wch: 25 }, // Vendor
+        { wch: 30 }, // Vendor Address
+        { wch: 25 }, // Customer
+        { wch: 30 }, // Customer Address
+        { wch: 12 }, // Subtotal
+        { wch: 10 }, // Tax
+        { wch: 12 }, // Total
+        { wch: 10 }, // Currency
+        { wch: 15 }, // Payment Terms
+        { wch: 15 }, // PO Number
+        { wch: 40 }, // Description
+        { wch: 50 }, // Line Items
+        { wch: 10 }, // Confidence
+        { wch: 15 }, // Document Type
+        { wch: 30 }, // Filename
+        { wch: 20 }  // Processed Date
+      ];
+      worksheet['!cols'] = cols;
+      
+      XLSX.utils.book_append_sheet(workbook, worksheet, 'Documents');
 
       // Generate buffer
-      const buffer = XLSX.write(workbook, { type: 'buffer', bookType: 'xlsx' });
+      const buffer = XLSX.write(workbook, { 
+        type: 'buffer', 
+        bookType: 'xlsx',
+        cellStyles: true
+      });
 
-      // Save or return the file
-      const fileName = `invoices_${new Date().toISOString().split('T')[0]}.xlsx`;
-      
-      // In a real implementation, you'd save this to storage or send to client
-      // For now, we'll just return success
+      // Generate filename
+      const timestamp = new Date().toISOString().slice(0, 19).replace(/[:.]/g, '-');
+      const fileName = config.destination || `documents_export_${timestamp}.xlsx`;
       
       return {
         success: true,
@@ -270,7 +306,8 @@ export class ExcelExporter implements IExporter {
         recordsExported: invoices.length,
         metadata: {
           fileSize: buffer.length,
-          fileName
+          fileName,
+          buffer // Include buffer for download
         }
       };
     } catch (error) {
@@ -300,35 +337,75 @@ export class CSVExporter implements IExporter {
       const headers = [
         'Invoice Number',
         'Date',
+        'Due Date',
         'Vendor',
+        'Vendor Address',
         'Customer',
+        'Customer Address',
+        'Subtotal',
+        'Tax',
         'Total',
         'Currency',
+        'Payment Terms',
+        'PO Number',
         'Bank Account',
+        'Sort Code',
         'Description',
-        'Confidence'
+        'Confidence',
+        'Document Type',
+        'Filename'
       ];
+
+      // Helper function to escape CSV values
+      const escapeCSV = (value: any): string => {
+        if (value === null || value === undefined) return '';
+        const str = String(value);
+        // Escape if contains comma, quote, or newline
+        if (str.includes(',') || str.includes('"') || str.includes('\n')) {
+          return '"' + str.replace(/"/g, '""') + '"';
+        }
+        return str;
+      };
 
       // Create CSV rows
       const rows = invoices.map(inv => [
-        inv.data.invoice_number || '',
-        inv.data.invoice_date || '',
-        inv.data.vendor || '',
-        inv.data.customer_name || '',
-        inv.data.total || '',
-        inv.data.currency || 'USD',
-        inv.data.account_number || '',
-        inv.data.description || '',
-        inv.confidence || 0
+        escapeCSV(inv.data?.invoice_number || inv.reference_number || ''),
+        escapeCSV(inv.data?.invoice_date || inv.document_date || ''),
+        escapeCSV(inv.data?.due_date || ''),
+        escapeCSV(inv.data?.vendor || inv.parties?.from || ''),
+        escapeCSV(inv.data?.vendor_address || ''),
+        escapeCSV(inv.data?.customer_name || inv.parties?.to || ''),
+        escapeCSV(inv.data?.customer_address || ''),
+        escapeCSV(inv.data?.subtotal || ''),
+        escapeCSV(inv.data?.tax || ''),
+        escapeCSV(inv.data?.total || ''),
+        escapeCSV(inv.data?.currency || 'USD'),
+        escapeCSV(inv.data?.payment_terms || ''),
+        escapeCSV(inv.data?.po_number || ''),
+        escapeCSV(inv.data?.account_number || ''),
+        escapeCSV(inv.data?.sort_code || ''),
+        escapeCSV(inv.data?.description || ''),
+        escapeCSV(inv.confidence || 0),
+        escapeCSV(inv.document_type || 'invoice'),
+        escapeCSV(inv.filename || '')
       ]);
 
       // Combine into CSV string
       const csvContent = [
-        headers.join(','),
-        ...rows.map(row => row.map(cell => `"${cell}"`).join(','))
+        headers.map(h => escapeCSV(h)).join(','),
+        ...rows.map(row => row.join(','))
       ].join('\n');
 
-      const fileName = `invoices_${new Date().toISOString().split('T')[0]}.csv`;
+      // Add BOM for Excel compatibility with UTF-8
+      const BOM = '\uFEFF';
+      const csvWithBOM = BOM + csvContent;
+
+      // Generate filename
+      const timestamp = new Date().toISOString().slice(0, 19).replace(/[:.]/g, '-');
+      const fileName = config.destination || `documents_export_${timestamp}.csv`;
+
+      // Convert to buffer
+      const buffer = Buffer.from(csvWithBOM, 'utf-8');
 
       return {
         success: true,
@@ -336,9 +413,9 @@ export class CSVExporter implements IExporter {
         destination: fileName,
         recordsExported: invoices.length,
         metadata: {
-          fileSize: csvContent.length,
+          fileSize: buffer.length,
           fileName,
-          content: csvContent // In real implementation, save to storage
+          buffer // Include buffer for download
         }
       };
     } catch (error) {
