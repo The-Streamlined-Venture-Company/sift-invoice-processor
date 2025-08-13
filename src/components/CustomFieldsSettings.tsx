@@ -41,7 +41,7 @@ export default function CustomFieldsSettings(): JSX.Element {
 
   const fetchCustomFields = async (): Promise<void> => {
     try {
-      logger.info('Fetching custom fields...');
+      console.info('Fetching custom fields...');
       const response = await fetch('/api/settings/custom-fields');
       console.log('Response status:', response.status);
       
@@ -58,7 +58,7 @@ export default function CustomFieldsSettings(): JSX.Element {
         console.error('API returned error:', data.error);
       }
     } catch (error) {
-      logger.error('Error fetching custom fields:', error);
+      console.error('Error fetching custom fields:', error);
     } finally {
       setLoading(false);
     }
@@ -91,7 +91,7 @@ export default function CustomFieldsSettings(): JSX.Element {
         console.error('Save failed:', data.error);
       }
     } catch (error) {
-      logger.error('Error saving custom fields:', error);
+      console.error('Error saving custom fields:', error);
     } finally {
       setSaving(false);
     }

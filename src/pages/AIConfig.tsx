@@ -38,7 +38,7 @@ function AIConfig() {
       const { data: { user } } = await supabase.auth.getUser()
       
       if (!user) {
-        logger.error('No user found')
+        console.error('No user found')
         return
       }
       
@@ -52,7 +52,7 @@ function AIConfig() {
         setConfig(data)
       }
     } catch (error) {
-      logger.error('Error fetching AI config:', error)
+      console.error('Error fetching AI config:', error)
     }
   }
 
@@ -84,7 +84,7 @@ function AIConfig() {
       
       setTimeout(() => setMessage(null), 3000)
     } catch (error) {
-      logger.error('Error saving AI config:', error)
+      console.error('Error saving AI config:', error)
       setMessage({ type: 'error', text: 'Failed to save configuration' })
     } finally {
       setSaving(false)

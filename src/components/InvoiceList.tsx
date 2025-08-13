@@ -181,7 +181,7 @@ export default function InvoiceList(): JSX.Element {
         setInvoices(data.invoices);
       }
     } catch (error) {
-      logger.error('Error fetching invoices:', error);
+      console.error('Error fetching invoices:', error);
     } finally {
       setLoading(false);
     }
@@ -194,7 +194,7 @@ export default function InvoiceList(): JSX.Element {
         setStats(data.stats);
       }
     } catch (error) {
-      logger.error('Error fetching stats:', error);
+      console.error('Error fetching stats:', error);
     }
   };
 

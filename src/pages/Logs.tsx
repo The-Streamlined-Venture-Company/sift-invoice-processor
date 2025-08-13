@@ -54,7 +54,7 @@ function Logs() {
         setEmails(sortedEmails)
       }
     } catch (error) {
-      logger.error('Error fetching data:', error)
+      console.error('Error fetching data:', error)
     } finally {
       setLoading(false)
       setRefreshing(false)
@@ -265,7 +265,7 @@ function Logs() {
                   groupedEmails.push(representative);
                 });
                 
-                logger.info(`Grouped ${emails.length} emails into ${groupedEmails.length} threads`);
+                console.info(`Grouped ${emails.length} emails into ${groupedEmails.length} threads`);
                 
                 return groupedEmails;
               })()

@@ -46,7 +46,7 @@ function EmailDetails() {
       setEditedData(data.extracted_data || {})
       setLoading(false)
     } catch (error) {
-      logger.error('Error fetching email details:', error)
+      console.error('Error fetching email details:', error)
       setLoading(false)
     }
   }
@@ -75,7 +75,7 @@ function EmailDetails() {
         setReprocessing(false)
       }, 2000)
     } catch (error) {
-      logger.error('Error reprocessing email:', error)
+      console.error('Error reprocessing email:', error)
       setReprocessing(false)
     }
   }
@@ -99,7 +99,7 @@ function EmailDetails() {
       }
       setEditing(false)
     } catch (error) {
-      logger.error('Error saving changes:', error)
+      console.error('Error saving changes:', error)
     } finally {
       setSaving(false)
     }
