@@ -7,6 +7,7 @@ import 'react-datepicker/dist/react-datepicker.css';
 import '../styles/datepicker.css';
 import ConfigurableTable from './ConfigurableTable';
 import { Invoice, TimeFrame } from '../types';
+import { api } from '../utils/api.js';
 
 interface InvoiceListStats {
   total_invoices: number;
@@ -173,8 +174,7 @@ export default function InvoiceList(): JSX.Element {
 
   const fetchInvoices = async (): Promise<void> => {
     try {
-      const response = await fetch('/api/invoices');
-      const data = await response.json();
+      const data = await api.getInvoices();
       if (data.success) {
         setInvoices(data.invoices);
       }
@@ -187,8 +187,7 @@ export default function InvoiceList(): JSX.Element {
 
   const fetchStats = async (): Promise<void> => {
     try {
-      const response = await fetch('/api/invoices/stats');
-      const data = await response.json();
+      const data = await api.getInvoiceStats();
       if (data.success) {
         setStats(data.stats);
       }

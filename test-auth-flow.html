@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Test Auth Flow</title>
+    <style>
+        body { font-family: monospace; padding: 20px; }
+        pre { background: #f0f0f0; padding: 10px; overflow: auto; }
+        button { margin: 5px; padding: 10px; }
+        .success { color: green; }
+        .error { color: red; }
+    </style>
+</head>
+<body>
+    <h1>Test Authentication Flow</h1>
+    
+    <button onclick="testLogin()">1. Test Login</button>
+    <button onclick="checkLocalStorage()">2. Check LocalStorage</button>
+    <button onclick="testInvoices()">3. Test Invoices API</button>
+    <button onclick="testLogout()">4. Test Logout</button>
+    <button onclick="clearAll()">Clear All</button>
+    
+    <h2>Results:</h2>
+    <pre id="output"></pre>
+    
+    <script>
+        const output = document.getElementById('output');
+        
+        function log(message, type = '') {
+            const timestamp = new Date().toLocaleTimeString();
+            const className = type ? `class="${type}"` : '';
+            output.innerHTML += `<div ${className}>[${timestamp}] ${message}</div>`;
+        }
+        
+        async function testLogin() {
+            log('Testing login...');
+            try {
+                const response = await fetch('http://localhost:3001/api/auth/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        email: 'zee@thevinylfactory.com',
+                        password: 'zrk101'
+                    })
+                });
+                
+                const data = await response.json();
+                
+                if (data.success && data.token) {
+                    log('✓ Login successful!', 'success');
+                    log(`Token received: ${data.token.substring(0, 50)}...`);
+                    
+                    // Store token like the React app does
+                    localStorage.setItem('authToken', data.token);
+                    localStorage.setItem('user', JSON.stringify(data.user));
+                    
+                    log('✓ Token stored in localStorage', 'success');
+                } else {
+                    log('✗ Login failed: ' + JSON.stringify(data), 'error');
+                }
+            } catch (error) {
+                log('✗ Error: ' + error.message, 'error');
+            }
+        }
+        
+        function checkLocalStorage() {
+            log('Checking localStorage...');
+            const token = localStorage.getItem('authToken');
+            const user = localStorage.getItem('user');
+            
+            if (token) {
+                log('✓ Token found: ' + token.substring(0, 50) + '...', 'success');
+            } else {
+                log('✗ No token in localStorage', 'error');
+            }
+            
+            if (user) {
+                log('✓ User found: ' + user, 'success');
+            } else {
+                log('✗ No user in localStorage', 'error');
+            }
+        }
+        
+        async function testInvoices() {
+            log('Testing invoices API...');
+            const token = localStorage.getItem('authToken');
+            
+            if (!token) {
+                log('✗ No token found, please login first', 'error');
+                return;
+            }
+            
+            try {
+                // Test direct API call
+                const response = await fetch('http://localhost:3001/api/invoices?limit=5', {
+                    headers: {
+                        'Authorization': `Bearer ${token}`,
+                        'Content-Type': 'application/json'
+                    }
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok && data.success) {
+                    log('✓ Direct API call successful!', 'success');
+                    log(`Found ${data.count} invoices`);
+                } else {
+                    log('✗ Direct API call failed: ' + JSON.stringify(data), 'error');
+                }
+                
+                // Test through Vite proxy
+                const proxyResponse = await fetch('/api/invoices?limit=5', {
+                    headers: {
+                        'Authorization': `Bearer ${token}`,
+                        'Content-Type': 'application/json'
+                    }
+                });
+                
+                const proxyData = await proxyResponse.json();
+                
+                if (proxyResponse.ok && proxyData.success) {
+                    log('✓ Proxy API call successful!', 'success');
+                    log(`Found ${proxyData.count} invoices through proxy`);
+                } else {
+                    log('✗ Proxy API call failed: ' + JSON.stringify(proxyData), 'error');
+                }
+                
+            } catch (error) {
+                log('✗ Error: ' + error.message, 'error');
+            }
+        }
+        
+        function testLogout() {
+            log('Testing logout...');
+            localStorage.removeItem('authToken');
+            localStorage.removeItem('user');
+            localStorage.clear();
+            sessionStorage.clear();
+            log('✓ Cleared all storage', 'success');
+        }
+        
+        function clearAll() {
+            localStorage.clear();
+            sessionStorage.clear();
+            output.innerHTML = '';
+            log('Cleared everything', 'success');
+        }
+        
+        // Check initial state
+        log('Page loaded. Ready to test.');
+        checkLocalStorage();
+    </script>
+</body>
+</html>

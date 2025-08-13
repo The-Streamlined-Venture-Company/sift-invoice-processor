@@ -8,11 +8,11 @@ import { dirname, join } from 'path';
 // import webhookRoutes from './src/api/webhook.js';
 // import clientRoutes from './src/api/clients.js';
 import authRoutes from './src/api/auth.js';
-// import emailRoutes from './src/api/emails.js';
+import emailRoutes from './src/api/emails.js';
 import invoiceRoutes from './src/api/invoices.js';
 // import settingsRoutes from './src/api/settings.js';
-// import logsRoutes from './src/api/logs.js';
-// import { startDevPolling } from './src/services/devPollingService.js';
+import logsRoutes from './src/api/logs.js';
+import { startDevPolling } from './src/services/devPollingService.js';
 import fetch from 'node-fetch';
 
 dotenv.config();
@@ -75,10 +75,10 @@ app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 // app.use('/webhook', webhookRoutes);
 app.use('/api/auth', limiter, authRoutes);
 // app.use('/api/clients', limiter, clientRoutes);
-// app.use('/api/emails', emailRoutes); // No rate limit for emails endpoint during development
+app.use('/api/emails', emailRoutes); // No rate limit for emails endpoint during development
 app.use('/api/invoices', invoiceRoutes); // Invoice-centric API
 // app.use('/api/settings', settingsRoutes); // Settings management
-// app.use('/api/logs', logsRoutes); // Processing logs
+app.use('/api/logs', logsRoutes); // Processing logs
 
 // Health check endpoints
 app.get('/health', (_req: Request, res: Response) => {
@@ -125,8 +125,8 @@ app.listen(PORT, async () => {
     // This will check webhooks first, only poll if webhooks are not working
     const webhookActive = await checkWebhookHealth();
     if (!webhookActive) {
-      console.log('⚠️  Webhook not active, development polling disabled for now');
-      // await startDevPolling();
+      console.log('⚠️  Webhook not active, starting development polling...');
+      await startDevPolling();
     } else {
       console.log('✅ Webhook is active, polling disabled');
     }

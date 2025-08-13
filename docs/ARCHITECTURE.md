@@ -17,34 +17,41 @@
 
 Sift is an AI-powered invoice processing platform that automatically extracts structured data from forwarded emails and processes PDF attachments to identify and extract invoice information.
 
+### Key Features
+- **Email Thread Grouping**: Automatically groups multi-PDF emails into single threads
+- **Duplicate Prevention**: Intelligent duplicate detection at email and PDF levels
+- **TypeScript Migration**: Gradual migration from JavaScript to TypeScript for type safety
+- **Missing Fields Detection**: Tracks and reports missing invoice fields across PDFs
+- **Real-time Processing**: Live status updates and processing timeline
+
+For detailed email processing information, see [Email Processing Documentation](./EMAIL-PROCESSING.md).
+
 ```mermaid
 graph TD
     A[Email Sender] -->|Forwards Invoice| B[siftmail@agentmail.to]
     B -->|Webhook/Polling| C[Sift Backend]
     C -->|OCR Extract| D[Mistral OCR]
-    C -->|Fallback 1| E[Anthropic Claude]
-    C -->|Fallback 2| F[OpenAI GPT]
     C -->|Store| G[Supabase DB]
     C -->|Export| H[Google Sheets]
     I[User Dashboard] -->|Monitor| G
     D -->|Extracted Text| C
-    E -->|Extracted Data| C
-    F -->|Extracted Data| C
 ```
 
 ## Current Implementation Status
 
-⚠️ **Important Note**: AgentMail's webhook API endpoints are documented but currently non-functional. We are using a polling-based monitor as a workaround until webhooks are available. We have contacted AgentMail support and are awaiting their response.
+⚠️ **Important Note**: The system supports both webhook and polling-based email processing. Webhooks are configured but may require ngrok for local development. The polling monitor is available as a backup method.
 
 ## Technology Stack
 
 ### Frontend
 - **Framework**: React 18.2 with Vite 7.1
+- **Language**: TypeScript/JavaScript hybrid (migration in progress)
 - **Routing**: React Router v6
 - **Styling**: Tailwind CSS 3.4
 - **Icons**: Lucide React
 - **State Management**: React Hooks + Context
 - **Date Handling**: date-fns
+- **Type Definitions**: Custom types in `src/types/index.ts`
 
 ### Backend
 - **Runtime**: Node.js with ES Modules
@@ -52,9 +59,9 @@ graph TD
 - **Database**: Supabase (PostgreSQL)
 - **Authentication**: Client-based authorization
 - **AI Processing**: 
-  - Primary: Mistral OCR (mistral-ocr-latest for high-accuracy text extraction)
-  - Secondary: Anthropic Claude 3.5 Sonnet (direct PDF processing)
-  - Fallback: OpenAI GPT-4/GPT-3.5 (when other providers exhausted)
+  - Mistral OCR (mistral-ocr-latest for high-accuracy text extraction)
+  - Mistral Vision (pixtral-latest for image processing)
+  - Mistral Small (mistral-small-latest for text processing)
 - **Email Reception**: 
   - AgentMail API (polling-based via monitor script)
   - Webhook endpoint ready (awaiting AgentMail fix)
@@ -75,31 +82,40 @@ graph TD
 ```
 sift/
 ├── src/                        # Application source code
-│   ├── api/                    # Backend API routes
+│   ├── api/                    # Backend API routes (JavaScript)
 │   │   ├── auth.js            # Authentication endpoints
 │   │   ├── clients.js         # Client management
+│   │   ├── emails.js          # Email retrieval
+│   │   ├── invoices.js        # Invoice management
+│   │   ├── logs.js            # Processing logs
 │   │   └── webhook.js         # AgentMail webhook handler
-│   ├── services/              # Business logic services
-│   │   ├── openaiService.js   # AI extraction service
+│   ├── services/              # Business logic services (JavaScript)
+│   │   ├── mistralOCRService.js # Mistral OCR processing
 │   │   ├── emailProcessor.js  # Email processing pipeline
-│   │   └── googleSheetsService.js # Sheets integration
+│   │   ├── googleSheetsService.js # Sheets integration
+│   │   └── loggingService.js # Event logging
 │   ├── middleware/            # Express middleware
 │   │   ├── auth.js           # JWT authentication
 │   │   └── webhookAuth.js    # Webhook signature verification
-│   ├── utils/                 # Utility functions
+│   ├── utils/                 # Utility functions (mixed JS/TS)
 │   │   ├── api.js            # Frontend API client
-│   │   ├── supabaseClient.js # Frontend Supabase client
+│   │   ├── supabaseClient.ts # Frontend Supabase client
 │   │   ├── supabaseServer.js # Backend Supabase client
+│   │   ├── invoiceProcessor.js # Invoice normalization
 │   │   └── zipHandler.js     # ZIP file extraction utility
-│   ├── pages/                 # React page components
-│   │   ├── Dashboard.jsx     # Main dashboard
-│   │   ├── Login.jsx         # Authentication pages
-│   │   └── AIConfig.jsx      # Configuration pages
-│   └── components/            # Reusable React components
-│       ├── Layout.jsx        # App layout wrapper
-│       └── EmailFeed.jsx     # Email list component
+│   ├── pages/                 # React page components (TypeScript)
+│   │   ├── Dashboard.tsx     # Main dashboard
+│   │   ├── Login.tsx         # Authentication pages
+│   │   ├── Logs.tsx          # Activity log with thread grouping
+│   │   ├── Settings.tsx      # User settings
+│   │   └── AIConfig.tsx      # AI configuration
+│   ├── components/            # Reusable React components (mixed)
+│   │   ├── Layout.tsx        # App layout wrapper
+│   │   ├── InvoiceList.tsx  # Invoice listing
+│   │   └── EmailFeed.tsx     # Email list component
+│   └── types/                 # TypeScript definitions
+│       └── index.ts          # Core type definitions
 ├── scripts/                   # Utility scripts
-│   ├── test-openai.js        # OpenAI connection test
 │   ├── init-db.js            # Database initialization
 │   ├── test-zip.js           # ZIP extraction testing
 │   └── smart-email-monitor.js # Email polling service
@@ -132,12 +148,10 @@ sift/
 **Files**: 
 - `src/services/mistralOCRService.js` - Premium OCR extraction
 - `src/services/mistralService.js` - Mistral vision processing
-- `src/services/anthropicService.js` - Secondary AI processor
-- `src/services/openaiService.js` - Fallback processor
 
 Features:
 - **Mistral OCR** - Process up to 1000 pages with high accuracy
-- Direct PDF processing (Anthropic/Mistral)
+- Direct PDF processing with Mistral
 - **Multi-invoice detection in single PDFs**
   - Page-by-page analysis
   - Invoice boundary detection
@@ -252,9 +266,9 @@ This ensures that improvements to invoice extraction benefit all scenarios equal
    - Identifies PDF files for processing
 
 3. **AI Processing**
-   - PDFs sent to Mistral OCR for text extraction (primary)
-   - Falls back to Anthropic Claude if OCR fails
-   - Further fallback to OpenAI if credits exhausted
+   - PDFs sent to Mistral OCR for text extraction
+   - Uses Mistral Vision for image processing
+   - Mistral Small for text analysis
    - AI identifies which PDFs are actual invoices
    - Extracts structured data including:
      - Vendor bank account numbers (8-digit)
@@ -355,9 +369,9 @@ POST   /webhook/agentmail     - Receive email notifications (from monitor)
 - swift_code (TEXT)                - SWIFT/BIC code
 - country (TEXT)                   - Country from address
 
--- Customer Fields (NEW)
-- customer_name (TEXT)             - Customer/recipient name
-- customer_address (TEXT)          - Customer billing address
+-- Customer Fields
+- customer_name (TEXT)             - Customer/recipient name (extracted if present)
+- customer_address (TEXT)          - Customer billing address (extracted if present)
 
 - created_at (TIMESTAMP)
 - updated_at (TIMESTAMP)
@@ -390,7 +404,7 @@ POST   /webhook/agentmail     - Receive email notifications (from monitor)
 - **Issue**: Webhook API endpoints documented but non-functional
 - **Status**: Awaiting response from AgentMail support
 
-### 2. Mistral Integration (Primary)
+### 2. Mistral Integration
 - **Models**: 
   - mistral-ocr-latest (OCR extraction)
   - mistral-small-latest (text processing)
@@ -401,25 +415,6 @@ POST   /webhook/agentmail     - Receive email notifications (from monitor)
   - Invoice description generation
   - Cost-effective processing (~$0.001 per page)
 - **Cost**: $1 per 1000 pages for OCR
-
-### 3. Anthropic Integration (Secondary)
-- **Model**: Claude 3.5 Sonnet (claude-3-5-sonnet-20241022)
-- **Features**: 
-  - Direct PDF processing without text extraction
-  - Multi-document invoice detection
-  - Custom field extraction
-  - High accuracy (95-100% confidence typical)
-- **Token Limits**: 200K context window
-- **Cost Tracking**: Per-request cost calculation
-
-### 4. OpenAI Integration (Fallback)
-- **Models**: GPT-4 Turbo, GPT-3.5 Turbo
-- **Usage**: When Anthropic credits exhausted
-- **Limitations**: 
-  - Requires PDF-to-text conversion
-  - Lower accuracy than Anthropic
-  - No direct PDF processing
-- **Features**: JSON mode, structured output
 
 ### 3. Google Sheets Integration
 - **Authentication**: Service Account JSON key
@@ -509,7 +504,7 @@ Backend: Railway/Render
 SUPABASE_URL              - Database URL
 SUPABASE_ANON_KEY         - Public API key
 SUPABASE_SERVICE_KEY      - Backend API key
-OPENAI_API_KEY            - AI processing
+MISTRAL_API_KEY           - AI processing
 AGENTMAIL_API_KEY         - Email reception
 AGENTMAIL_WEBHOOK_SECRET  - Security
 GOOGLE_SERVICE_ACCOUNT    - Sheets access
@@ -587,10 +582,10 @@ JWT_SECRET                - Token signing
 **Solution**: Monitor maintains in-memory cache of processed IDs
 **Note**: Cache resets on monitor restart
 
-### 4. AI Credit Exhaustion
+### 4. AI Credit Management
 **Symptom**: "Your credit balance is too low"
-**Solution**: Set `USE_ANTHROPIC_FOR_PDFS=false` to use OpenAI
-**Note**: OpenAI has lower accuracy than Anthropic
+**Solution**: Check Mistral API credit balance
+**Note**: Mistral OCR is very cost-effective (~$0.001 per page)
 
 ## Performance Metrics
 

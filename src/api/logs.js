@@ -1,10 +1,11 @@
 import express from 'express';
 import { supabase } from '../utils/supabaseServer.js';
+import { authenticateUser } from '../middleware/auth.js';
 
 const router = express.Router();
 
 // Get processing logs
-router.get('/', async (req, res) => {
+router.get('/', authenticateUser, async (req, res) => {
   try {
     const { limit = 100, email_id } = req.query;
     

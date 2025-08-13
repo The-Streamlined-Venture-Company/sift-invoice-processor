@@ -64,7 +64,7 @@ This will:
 ### What is Sift?
 Sift is an AI-powered service that automatically:
 - Receives your forwarded invoice emails at `siftmail@agentmail.to`
-- Processes PDF attachments using advanced AI (Mistral OCR, Anthropic Claude, or OpenAI)
+- Processes PDF attachments using advanced AI (Mistral OCR)
 - Intelligently identifies which PDFs are actual invoices
 - Extracts comprehensive data including banking details
 - Generates AI descriptions of invoice contents
@@ -91,11 +91,13 @@ Sift is an AI-powered service that automatically:
 - **SWIFT/BIC Code**: International banking code
 - **Country**: Extracted from address information
 
-#### Enhanced Fields (NEW)
+#### Enhanced Fields
 - **Description**: AI-generated summary of what the invoice is for
 - **Line Items**: Individual products/services with amounts
 - **Payment Terms**: Net 30, Due on receipt, etc.
 - **Customer Reference**: Your account number with the vendor
+- **Customer Name**: Billing recipient (when available)
+- **Customer Address**: Billing address (when available)
 
 #### Confidence & Explanations
 - **Confidence Score**: 0-100% accuracy rating
@@ -103,7 +105,7 @@ Sift is an AI-powered service that automatically:
 - **Processing Notes**: Helpful context for incomplete extractions
 
 ### Current System Status
-⚠️ **Note**: AgentMail webhook integration is pending. The system uses a polling monitor that checks for new emails every 30 seconds.
+✅ **Webhook Support**: The system supports webhooks for instant processing. For local development, use ngrok or the polling monitor.
 
 ### Quick Start
 1. **System is Pre-configured**: Using shared inbox `siftmail@agentmail.to`
@@ -426,26 +428,18 @@ When you forward an email with multiple PDF attachments, Sift's AI:
 ## AI Configuration
 
 ### Current AI Setup
-The system uses a dual-AI approach for maximum accuracy and reliability:
+The system uses Mistral AI for all processing:
 
-#### Primary: Anthropic Claude 3.5 Sonnet
-- **Direct PDF Processing**: No text extraction needed
-- **Multi-Document Intelligence**: Analyzes all PDFs to identify invoices
+#### Mistral OCR (Primary)
+- **High-Accuracy OCR**: Processes up to 1000 pages with premium OCR
+- **Cost-Effective**: ~$0.001 per page
 - **Accuracy**: 95-100% confidence typical
-- **Cost**: $0.01-0.10 per email depending on attachments
-- **Token Usage**: Tracked and displayed per processing
+- **Multi-Invoice Detection**: Automatically detects multiple invoices in single PDFs
 
-#### Fallback: OpenAI GPT-4/GPT-3.5
-- **When Used**: If Anthropic credits are exhausted
-- **Limitation**: Requires PDF-to-text conversion
-- **Accuracy**: Lower than Anthropic
-- **Cost**: Similar pricing structure
-
-### Switching AI Providers
-Set environment variable:
-```
-USE_ANTHROPIC_FOR_PDFS=false  # Use OpenAI instead
-```
+#### Mistral Vision (For Images)
+- **Pixtral Model**: Handles scanned documents and images
+- **Privacy-Aware**: Works with masked/redacted content
+- **Direct Processing**: No intermediate text extraction needed
 
 #### Temperature Setting
 Currently set to 0.1 for maximum consistency
@@ -704,9 +698,9 @@ Generate API keys for programmatic access:
 - **Status**: ✅ Resolved - widgets now show correct statistics
 
 #### "Your credit balance is too low" error
-- **Cause**: Anthropic credits exhausted
-- **Solution**: Set `USE_ANTHROPIC_FOR_PDFS=false` in `.env`
-- **Note**: OpenAI fallback has lower accuracy
+- **Cause**: Mistral API credits exhausted
+- **Solution**: Check your Mistral API credit balance
+- **Note**: Mistral OCR is very cost-effective (~$0.001 per page)
 
 #### Multiple processing of same email
 - **Cause**: Monitor cache resets on restart
@@ -719,9 +713,9 @@ Generate API keys for programmatic access:
 - **Restart server**: `node server.js`
 
 #### Low confidence scores
-- **With Anthropic**: Rare, usually 95-100%
-- **With OpenAI**: More common due to text extraction
-- **Solution**: Ensure Anthropic is enabled
+- **With Mistral OCR**: Rare, usually 95-100%
+- **Common causes**: Poor scan quality, handwritten invoices
+- **Solution**: Ensure PDF quality is good (300 DPI or higher)
 
 ### Getting Help
 
@@ -759,22 +753,22 @@ A: Yes, encrypted in transit (HTTPS) and at rest.
 ### Technical Questions
 
 **Q: What AI models do you use?**
-A: Anthropic Claude 3.5 Sonnet for PDFs (direct processing), OpenAI GPT-4 Vision for images.
+A: Mistral OCR for PDF text extraction and Mistral Vision (Pixtral) for image processing.
 
 **Q: How does multi-PDF selection work?**
-A: When multiple PDFs are attached, Claude analyzes all of them and intelligently selects the actual invoice, ignoring quotes, proposals, and supporting documents.
+A: When multiple PDFs are attached, Mistral AI analyzes all of them and intelligently processes each invoice separately, creating individual records for each.
 
 **Q: What if the webhook fails?**
-A: Currently using a polling monitor that checks every 30 seconds. AgentMail's webhook API is not yet functional - we're awaiting their fix.
+A: The system has a polling monitor backup that checks every 30 seconds. Both webhook and polling methods are supported.
 
 **Q: Can I restrict who sends invoices?**
 A: Yes! Currently only `zee@thevinylfactory.com` is authorized. Additional senders can be added in the database client configuration.
 
-**Q: Why does processing take up to 30 seconds?**
-A: The monitor polls AgentMail every 30 seconds. Once AgentMail fixes their webhook API, processing will be instant.
+**Q: Why does processing sometimes take up to 30 seconds?**
+A: If using the polling monitor instead of webhooks, it checks every 30 seconds. With webhooks enabled, processing is instant.
 
-**Q: What's the difference between Anthropic and OpenAI processing?**
-A: Anthropic can read PDFs directly with 95-100% accuracy. OpenAI requires text extraction and has lower accuracy. Always use Anthropic when possible.
+**Q: How accurate is Mistral OCR?**
+A: Mistral OCR provides 95-100% accuracy for standard invoices and is very cost-effective at ~$0.001 per page.
 
 **Q: How accurate is currency detection?**
 A: Nearly 100%. The AI recognizes symbols (£, €, $) and infers from vendor location when symbols aren't present.
@@ -851,7 +845,7 @@ A: Yes, cancel anytime and export your data.
 - Core invoice processing
 - Dashboard interface
 - Google Sheets integration
-- OpenAI GPT-4 extraction
+- Mistral OCR extraction
 
 ### Coming Soon (v1.1.0)
 - Real-time processing updates

@@ -42,11 +42,36 @@ export const processIncomingEmail = async (emailData, agentmailInbox, existingEm
       emailRecord = existing;
     } else {
       // Create new record if none exists
+      // First check if this email subject already exists to prevent duplicates
+      const { data: existingBySubject } = await supabase
+        .from('processed_emails')
+        .select('id')
+        .eq('client_id', client.id)
+        .eq('email_subject', emailData.subject)
+        .single();
+      
+      if (existingBySubject) {
+        console.log(`⚠️ Email already processed: ${emailData.subject}`);
+        return existingBySubject; // Return existing record instead of creating duplicate
+      }
+      
+      // Extract the base thread subject (without PDF filenames or invoice numbers)
+      let threadSubject = emailData.subject.replace(/^(fwd:\s*)+/gi, '');
+      
+      // Remove everything after " - Invoice_" or similar patterns
+      threadSubject = threadSubject.replace(/ - (Invoice_|invoice_|INV-|Invoice |invoice ).*$/i, '');
+      
+      // Remove everything after the last dash if it contains a file extension
+      threadSubject = threadSubject.replace(/ - [^-]*\.(pdf|xlsx|xls|doc|docx).*$/i, '');
+      
+      threadSubject = threadSubject.trim();
+      
       const { data: newRecord, error: emailError } = await supabase
         .from('processed_emails')
         .insert({
           client_id: client.id,
           email_subject: emailData.subject,
+          thread_subject: threadSubject,
           email_from: emailData.from,
           email_message_id: emailData.messageId || emailData.message_id || null,
           processing_status: 'processing'
@@ -445,11 +470,32 @@ const processEmailAsync = async (emailId, emailData, client) => {
             
             // Create a separate record for each invoice
             // Wrap the data in the expected structure
+            // Extract the base thread subject (without PDF filenames or invoice numbers)
+            let threadSubject = emailData.subject.replace(/^(fwd:\s*)+/gi, '');
+            threadSubject = threadSubject.replace(/ - (Invoice_|invoice_|INV-|Invoice |invoice ).*$/i, '');
+            threadSubject = threadSubject.replace(/ - [^-]*\.(pdf|xlsx|xls|doc|docx).*$/i, '');
+            threadSubject = threadSubject.trim();
+            const subjectWithFile = `${emailData.subject} - ${invoice.filename}`;
+            
+            // Check if this exact email+PDF combination already exists to prevent duplicates
+            const { data: existingEmail } = await supabase
+              .from('processed_emails')
+              .select('id')
+              .eq('client_id', client.id)
+              .eq('email_subject', subjectWithFile)
+              .single();
+            
+            if (existingEmail) {
+              console.log(`⚠️ Skipping duplicate: ${subjectWithFile}`);
+              continue; // Skip this invoice, it's already processed
+            }
+            
             const { data: newEmail } = await supabase
               .from('processed_emails')
               .insert({
                 client_id: client.id,
-                email_subject: `${emailData.subject} - ${invoice.filename}`,
+                email_subject: subjectWithFile,
+                thread_subject: threadSubject,
                 email_from: emailData.from,
                 email_message_id: `${emailData.messageId || emailData.message_id || ''}_${invoiceIndex}`,
                 email_body: emailData.body || '',

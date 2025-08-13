@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { api } from '../utils/api'
+import { api } from '../utils/api.js'
 import { Mail, Lock, AlertCircle, ArrowRight } from 'lucide-react'
 
 interface FormData {
@@ -28,9 +28,7 @@ function Login() {
       if (data.user) {
         localStorage.setItem('user', JSON.stringify(data.user))
       }
-      if ((data as any).session?.access_token) {
-        localStorage.setItem('authToken', (data as any).session.access_token)
-      }
+      // The token is stored by api.login() when it calls setToken()
       
       // Force page reload to update auth state
       window.location.href = '/dashboard'

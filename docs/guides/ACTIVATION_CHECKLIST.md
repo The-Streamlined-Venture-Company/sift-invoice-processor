@@ -1,10 +1,10 @@
 # 🚀 Sift Activation Checklist
 
-## Step 1: Add Anthropic API Key (2 min)
+## Step 1: Add Mistral API Key (2 min)
 ```bash
-# Get your key from: https://console.anthropic.com/
+# Get your key from: https://console.mistral.ai/
 # Add to .env:
-ANTHROPIC_API_KEY=sk-ant-api03-xxxxx
+MISTRAL_API_KEY=xxxxx
 ```
 
 ## Step 2: Register AgentMail Webhook (5 min)
@@ -58,7 +58,7 @@ sift@agentmail.to
 - ✅ Backend: All endpoints configured
 - ✅ Authentication: Working
 - 🟡 AgentMail: Needs webhook registration
-- 🟡 AI Processing: Needs Anthropic API key
+- 🟡 AI Processing: Needs Mistral API key
 - 🟡 Google Sheets: Needs service account
 
 ## Production Deployment:

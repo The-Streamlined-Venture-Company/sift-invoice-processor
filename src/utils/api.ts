@@ -19,7 +19,15 @@ class ApiClient {
   private token: string | null;
 
   constructor() {
-    this.token = localStorage.getItem('authToken');
+    // Check for token on every request, not just on initialization
+    this.token = null;
+    this.loadToken();
+  }
+
+  private loadToken(): void {
+    if (typeof window !== 'undefined') {
+      this.token = localStorage.getItem('authToken');
+    }
   }
 
   setToken(token: string | null): void {
@@ -32,6 +40,9 @@ class ApiClient {
   }
 
   async request<T = any>(endpoint: string, options: RequestOptions = {}): Promise<T> {
+    // Always reload token before making request
+    this.loadToken();
+    
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
       ...options.headers

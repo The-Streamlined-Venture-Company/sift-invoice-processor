@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Test Login and Data Fetch</title>
+</head>
+<body>
+    <h1>Test Login and Data Fetch</h1>
+    
+    <div>
+        <h2>Step 1: Login</h2>
+        <button onclick="testLogin()">Login as zee@thevinylfactory.com</button>
+        <div id="loginResult"></div>
+    </div>
+    
+    <div>
+        <h2>Step 2: Fetch Invoices</h2>
+        <button onclick="fetchInvoices()">Fetch Invoices</button>
+        <div id="invoicesResult"></div>
+    </div>
+    
+    <div>
+        <h2>Step 3: Check Token</h2>
+        <button onclick="checkToken()">Check Stored Token</button>
+        <div id="tokenResult"></div>
+    </div>
+
+    <script>
+        async function testLogin() {
+            try {
+                const response = await fetch('http://localhost:3001/api/auth/login', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        email: 'zee@thevinylfactory.com'
+                    })
+                });
+                
+                const data = await response.json();
+                document.getElementById('loginResult').innerHTML = '<pre>' + JSON.stringify(data, null, 2) + '</pre>';
+                
+                if (data.token) {
+                    localStorage.setItem('authToken', data.token);
+                    alert('Token saved to localStorage!');
+                }
+            } catch (error) {
+                document.getElementById('loginResult').innerHTML = 'Error: ' + error.message;
+            }
+        }
+        
+        async function fetchInvoices() {
+            const token = localStorage.getItem('authToken');
+            if (!token) {
+                alert('Please login first!');
+                return;
+            }
+            
+            try {
+                const response = await fetch('http://localhost:3001/api/invoices?page=1&limit=5', {
+                    headers: {
+                        'Authorization': 'Bearer ' + token
+                    }
+                });
+                
+                const data = await response.json();
+                document.getElementById('invoicesResult').innerHTML = 
+                    '<p>Status: ' + response.status + '</p>' +
+                    '<p>Total invoices: ' + (data.invoices ? data.invoices.length : 0) + '</p>' +
+                    '<pre>' + JSON.stringify(data, null, 2).substring(0, 500) + '...</pre>';
+            } catch (error) {
+                document.getElementById('invoicesResult').innerHTML = 'Error: ' + error.message;
+            }
+        }
+        
+        function checkToken() {
+            const token = localStorage.getItem('authToken');
+            document.getElementById('tokenResult').innerHTML = token ? 
+                '<p>Token found!</p><pre>' + token.substring(0, 50) + '...</pre>' :
+                '<p>No token in localStorage</p>';
+        }
+    </script>
+</body>
+</html>

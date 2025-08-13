@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { api } from '../utils/api'
+import { api } from '../utils/api.js'
 import { formatCurrency, calculateCurrencyTotals } from '../utils/currency'
 import { ProcessedEmail } from '../types'
 import { 
@@ -49,6 +49,7 @@ function Dashboard() {
     try {
       setRefreshing(true)
       const response = await api.getProcessedEmails(1, 50)
+      console.log('Dashboard received response:', response)
       
       if (response.emails && response.emails.length > 0) {
         // Convert Invoice[] to ProcessedEmail[] if needed

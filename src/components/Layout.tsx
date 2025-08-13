@@ -11,7 +11,7 @@ import {
   Activity,
   LucideIcon
 } from 'lucide-react';
-import { supabase } from '../utils/supabaseClient';
+import { api } from '../utils/api.js';
 
 interface LayoutProps {
   children: ReactNode;
@@ -31,19 +31,16 @@ function Layout({ children }: LayoutProps): JSX.Element {
   const handleLogout = async (): Promise<void> => {
     try {
       console.log('Attempting logout...');
-      const { error } = await supabase.auth.signOut();
-      if (error) {
-        console.error('Logout error:', error);
-        localStorage.clear();
-        sessionStorage.clear();
-      }
+      // Call api.logout() which handles token clearing
+      await api.logout();
       console.log('Logout successful, navigating to login');
-      navigate('/login');
+      // Use window.location to force full page reload
+      window.location.href = '/login';
     } catch (err) {
       console.error('Unexpected logout error:', err);
       localStorage.clear();
       sessionStorage.clear();
-      navigate('/login');
+      window.location.href = '/login';
     }
   };
 

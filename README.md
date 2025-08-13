@@ -5,14 +5,14 @@
   <img src="https://img.shields.io/badge/License-MIT-blue" alt="License">
   <img src="https://img.shields.io/badge/Node-18+-green" alt="Node">
   <img src="https://img.shields.io/badge/React-18.2-61dafb" alt="React">
-  <img src="https://img.shields.io/badge/AI-Claude%203.5%20%26%20GPT--4-purple" alt="AI">
+  <img src="https://img.shields.io/badge/AI-Mistral%20OCR-purple" alt="AI">
 </p>
 
 Transform your invoice processing workflow with real-time AI automation. Send invoices to your dedicated inbox and watch as they're instantly processed, extracted, and organized - completely hands-free.
 
 ## ✨ What's New (v1.6.0)
 
-- 👥 **Customer Fields** - Automatically extracts customer/recipient name and address
+- 👥 **Customer Fields** - Extracts customer/recipient name and address when present
 - 🎨 **Flexible Categories** - Removed fixed categories; create custom category fields with your own rules
 - 🔄 **Unified Processing** - Consistent handling across all invoice formats (single/multi PDF, ZIP, mixed files)
 - 🛡️ **Privacy-Aware OCR** - Automatic detection and handling of masked/redacted content
@@ -28,8 +28,8 @@ Transform your invoice processing workflow with real-time AI automation. Send in
 ### Core Capabilities
 - ⚡ **Instant Processing** - Real-time webhooks process emails immediately
 - 📄 **All Invoice Formats** - Handles single PDFs, multi-invoice PDFs, multiple attachments, ZIPs, and mixed files
-- 🤖 **Advanced AI Engine** - Mistral OCR with automatic Pixtral vision fallback for privacy-masked content
-- 👥 **Customer Tracking** - Extracts who's being billed (customer name and address)
+- 🤖 **Advanced AI Engine** - Mistral OCR with Pixtral vision for privacy-masked content
+- 👥 **Customer Tracking** - Extracts billing recipient information when available
 - 🎨 **Custom Fields** - Define your own fields including categories, PO numbers, or any data you need
 - 💱 **Multi-Currency** - Automatic detection and formatting (£, €, $, ¥)
 - 🏦 **Banking Details** - Reliably extracts account numbers, sort codes, SWIFT/BIC codes even from masked documents
@@ -39,6 +39,22 @@ Transform your invoice processing workflow with real-time AI automation. Send in
 - 🔄 **Never Miss an Invoice** - Automatic recovery for any webhook failures
 - 🛡️ **Enterprise Security** - Encrypted data, secure webhooks, sender filtering
 
+## 📚 Documentation
+
+### Getting Started
+- **[User Manual](./docs/USER-MANUAL.md)** - Complete guide for using Sift
+- **[Architecture Overview](./docs/ARCHITECTURE.md)** - System design and technical stack
+- **[Email Processing](./docs/EMAIL-PROCESSING.md)** - Deep dive into email handling
+
+### Setup Guides
+- **[AgentMail Setup](./docs/guides/AGENTMAIL_SETUP.md)** - Configure email reception
+- **[Google Sheets Setup](./docs/guides/GOOGLE_SHEETS_SETUP.md)** - Export integration
+- **[Webhook Setup](./docs/WEBHOOK_SETUP.md)** - Configure real-time processing
+
+### Development
+- **[Testing Guide](./docs/TESTING.md)** - Running tests and scenarios
+- **[API Documentation](./api-docs.md)** - API endpoints reference
+
 ## 🚀 Quick Start
 
 ### Prerequisites
@@ -46,8 +62,7 @@ Transform your invoice processing workflow with real-time AI automation. Send in
 - ngrok (for local webhook testing)
 - API Keys:
   - Supabase (database)
-  - Anthropic (primary AI)
-  - OpenAI (fallback AI)
+  - Mistral AI (OCR and processing)
   - AgentMail (email reception)
 
 ### Installation
@@ -68,18 +83,17 @@ cp .env.example .env
 # See supabase/migrations/ folder
 ```
 
-### 🎯 Run Everything (Recommended)
+### 🎯 Run Everything
 
 ```bash
-# Start everything with real-time webhooks
-npm run dev:webhooks
+# Terminal 1: Start backend
+npm run dev:server
 
-# This automatically:
-# ✅ Starts backend server (port 3001)
-# ✅ Starts frontend app (port 5177)
-# ✅ Creates ngrok tunnel
-# ✅ Updates AgentMail webhook
-# ✅ Shows webhook URL for testing
+# Terminal 2: Start frontend
+npm run dev
+
+# Terminal 3 (optional): Start email monitor for polling
+node scripts/smart-email-monitor.js
 ```
 
 **Send emails to:** `siftmail@agentmail.to`
@@ -104,22 +118,23 @@ npm run dev:webhooks
 ### Development
 ```bash
 npm run dev              # Start frontend only
-npm run dev:full         # Start frontend + backend
-npm run dev:webhooks     # Start everything with webhooks (recommended)
-npm run server:dev       # Start backend only
+npm run dev:server       # Start backend only
+# For full system: run both commands in separate terminals
 ```
 
-### Webhook Management
+### Webhook & Email Management
 ```bash
-npm run webhooks:info    # Check current webhook status
-npm run webhooks:local   # Set up local webhook tunnel
-npm run test:webhook     # Test webhook endpoint
-```
+# Test webhook endpoint
+node scripts/test-webhook.js
 
-### Recovery & Monitoring
-```bash
-npm run recover          # Process any missed emails
-npm run recover:watch    # Auto-recover every 30 minutes
+# Update webhook configuration
+node scripts/update-agentmail-webhook.js
+
+# Start email monitor (polling backup)
+node scripts/smart-email-monitor.js
+
+# Recovery system
+node scripts/check-and-recover.js
 ```
 
 ## 📧 Supported Invoice Formats
@@ -238,13 +253,11 @@ sift/
 | Type | AI Model | Cost |
 |------|----------|------|
 | Single PDF (OCR) | Mistral OCR + Small | ~$0.002-0.005 |
-| Single PDF (Fallback) | Claude 3.5 | ~$0.01-0.02 |
-| Multiple PDFs | Mistral/Claude | ~$0.02-0.03 |
-| Images | GPT-4 Vision | ~$0.02-0.04 |
+| Multiple PDFs | Mistral OCR | ~$0.003 per PDF |
+| Images | Mistral Vision | ~$0.005-0.01 |
 | ZIP Archives | Based on contents | ~$0.003 per invoice |
 
 **Average: $0.005 per invoice** with Mistral OCR (95-100% accuracy)
-**Fallback: $0.02 per invoice** with Claude/GPT-4
 
 ## 🚢 Deployment Options
 
@@ -329,8 +342,7 @@ MIT License - see [LICENSE](./LICENSE) file
 
 ## 🙏 Acknowledgments
 
-- Anthropic for Claude 3.5 API
-- OpenAI for GPT-4 API
+- Mistral AI for OCR and vision processing
 - Supabase for database
 - AgentMail for email service
 - The open-source community

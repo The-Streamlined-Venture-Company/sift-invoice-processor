@@ -39,7 +39,7 @@ Your AgentMail inbox has been configured as:
 
 1. Emails sent to `sift@agentmail.to` trigger a webhook to your server
 2. The webhook endpoint (`/webhook/agentmail`) receives the email data
-3. Email is processed and invoice data is extracted using Claude AI
+3. Email is processed and invoice data is extracted using Mistral AI
 4. Extracted data is saved to the database
 5. If configured, data is automatically added to Google Sheets
 

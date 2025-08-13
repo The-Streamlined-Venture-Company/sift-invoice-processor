@@ -3,11 +3,14 @@ const API_URL = '';
 
 class ApiClient {
   constructor() {
-    this.token = localStorage.getItem('authToken');
+    // Don't store token as instance variable, always get fresh from localStorage
+  }
+
+  getToken() {
+    return localStorage.getItem('authToken');
   }
 
   setToken(token) {
-    this.token = token;
     if (token) {
       localStorage.setItem('authToken', token);
     } else {
@@ -16,28 +19,42 @@ class ApiClient {
   }
 
   async request(endpoint, options = {}) {
+    const token = this.getToken(); // Always get fresh token
+    
     const headers = {
       'Content-Type': 'application/json',
       ...options.headers
     };
 
-    if (this.token) {
-      headers.Authorization = `Bearer ${this.token}`;
+    if (token) {
+      headers.Authorization = `Bearer ${token}`;
     }
 
-    const response = await fetch(`${endpoint}`, {
-      ...options,
-      headers,
-      credentials: 'include'
-    });
+    try {
+      const response = await fetch(`${API_URL}${endpoint}`, {
+        ...options,
+        headers,
+        credentials: 'include'
+      });
 
-    const data = await response.json();
+      const data = await response.json();
 
-    if (!response.ok) {
-      throw new Error(data.error || 'Request failed');
+      if (!response.ok) {
+        console.error(`[API] Request failed with status ${response.status}:`, data);
+        if (response.status === 401) {
+          // Clear token and redirect to login on 401
+          this.setToken(null);
+          localStorage.removeItem('user');
+          window.location.href = '/login';
+        }
+        throw new Error(data.error || 'Request failed');
+      }
+
+      return data;
+    } catch (error) {
+      console.error('API request failed:', error);
+      throw error;
     }
-
-    return data;
   }
 
   // Auth methods
@@ -51,10 +68,6 @@ class ApiClient {
     if (data.token) {
       this.setToken(data.token);
     }
-    // Also handle Supabase token if present
-    else if (data.session?.access_token) {
-      this.setToken(data.session.access_token);
-    }
     
     return data;
   }
@@ -65,20 +78,26 @@ class ApiClient {
       body: JSON.stringify({ email, password, name, companyName })
     });
     
-    if (data.session?.access_token) {
-      this.setToken(data.session.access_token);
+    if (data.token) {
+      this.setToken(data.token);
     }
     
     return data;
   }
 
   async logout() {
-    await this.request('/api/auth/logout', { method: 'POST' });
+    // Don't call backend logout, just clear local token
     this.setToken(null);
+    localStorage.clear();
+    sessionStorage.clear();
   }
 
   async getSession() {
     return this.request('/api/auth/session');
+  }
+
+  async getCurrentUser() {
+    return this.request('/api/auth/me');
   }
 
   // Client methods
@@ -121,6 +140,24 @@ class ApiClient {
       method: 'PUT',
       body: JSON.stringify(settings)
     });
+  }
+
+  // Invoice methods
+  async getInvoices(page, limit) {
+    const params = new URLSearchParams();
+    if (page) params.append('page', page.toString());
+    if (limit) params.append('limit', limit.toString());
+    
+    const query = params.toString() ? `?${params.toString()}` : '';
+    return this.request(`/api/invoices${query}`);
+  }
+
+  async getInvoiceStats() {
+    return this.request('/api/invoices/stats');
+  }
+
+  async getInvoice(id) {
+    return this.request(`/api/invoices/${id}`);
   }
 }
 

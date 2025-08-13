@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Mail, Lock, User, Building, AlertCircle, CheckCircle, ArrowRight } from 'lucide-react'
-import { api } from '../utils/api'
+import { api } from '../utils/api.js'
 
 interface FormData {
   name: string;

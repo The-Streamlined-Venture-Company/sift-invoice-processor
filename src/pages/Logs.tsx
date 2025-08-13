@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { format } from 'date-fns'
 import { ProcessedEmail, LogEntry } from '../types'
+import { api } from '../utils/api.js'
 import {
   Activity,
   Mail,
@@ -33,13 +34,11 @@ function Logs() {
     try {
       setRefreshing(true)
       
-      // Fetch ALL emails (not just invoices) directly from emails endpoint
-      const response = await fetch('/api/emails?limit=100')
-      const emailData = await response.json()
+      // Fetch ALL emails (not just invoices) using api client with auth
+      const emailData = await api.request('/api/emails?limit=500')
       
       // Fetch detailed processing logs
-      const logsResponse = await fetch('/api/logs?limit=500')
-      const logsData = await logsResponse.json()
+      const logsData = await api.request('/api/logs?limit=500')
       
       if (logsData.success && logsData.logs) {
         const sortedLogs = (logsData.logs as LogEntry[])
@@ -224,18 +223,53 @@ function Logs() {
               <Loader2 className="w-8 h-8 text-gray-400 animate-spin" />
             </div>
           ) : (activeView === 'emails' 
-            ? emails.filter(email => {
-                // Show only original emails (not the split PDF records)
-                const messageId = email.email_message_id || '';
-                const isSplitRecord = messageId.includes('_') && messageId.match(/_\d+$/);
-                return !isSplitRecord;
-              })
-            : emails.filter(email => {
-                // Show only split PDF records
-                const messageId = email.email_message_id || '';
-                const isSplitRecord = messageId.includes('_') && messageId.match(/_\d+$/);
-                return isSplitRecord;
-              })
+            ? (() => {
+                // Group emails by thread_subject - show one entry per thread with all PDFs
+                const threadGroups = new Map<string, ProcessedEmail[]>();
+                
+                emails.forEach(email => {
+                  // Use thread_subject if available, otherwise use the full subject as fallback
+                  const threadKey = (email as any).thread_subject || email.email_subject || 'No subject';
+                  
+                  if (!threadGroups.has(threadKey)) {
+                    threadGroups.set(threadKey, []);
+                  }
+                  threadGroups.get(threadKey)!.push(email);
+                });
+                
+                // For each thread group, return the first email as the representative
+                // but store the count and all related emails for display
+                const groupedEmails: ProcessedEmail[] = [];
+                threadGroups.forEach((threadEmails, threadSubject) => {
+                  // Use the first email as the representative
+                  const representative = { ...threadEmails[0] };
+                  
+                  // Count unique PDFs by extracting filenames and deduplicating
+                  const uniquePdfFilenames = new Set<string>();
+                  threadEmails.forEach(email => {
+                    // Extract PDF filename from subject
+                    const subject = email.email_subject || '';
+                    const match = subject.match(/([^-]+\.(pdf|xlsx|xls|doc|docx))$/i);
+                    if (match) {
+                      uniquePdfFilenames.add(match[1].trim());
+                    }
+                  });
+                  
+                  // Use unique count if we found PDF filenames, otherwise use total count
+                  const uniqueCount = uniquePdfFilenames.size > 0 ? uniquePdfFilenames.size : threadEmails.length;
+                  
+                  // Add metadata about the thread
+                  (representative as any)._threadCount = uniqueCount;
+                  (representative as any)._threadEmails = threadEmails;
+                  (representative as any)._threadSubject = threadSubject;
+                  groupedEmails.push(representative);
+                });
+                
+                console.log(`Grouped ${emails.length} emails into ${groupedEmails.length} threads`);
+                
+                return groupedEmails;
+              })()
+            : emails  // Show all individual PDFs
           ).length === 0 ? (
             <div className="text-center py-12">
               <Mail className="w-12 h-12 text-gray-300 mx-auto mb-4" />
@@ -247,24 +281,70 @@ function Logs() {
           ) : (
             <div className="divide-y divide-gray-200">
               {(activeView === 'emails' 
-                ? emails.filter(email => {
-                    // Show only original emails (not the split PDF records)
-                    // Split PDFs have message_id with suffix like "_0", "_1", etc.
-                    const messageId = email.email_message_id || '';
-                    const isSplitRecord = messageId.includes('_') && messageId.match(/_\d+$/);
-                    return !isSplitRecord;
-                  })
-                : emails.filter(email => {
-                    // Show only split PDF records
-                    const messageId = email.email_message_id || '';
-                    const isSplitRecord = messageId.includes('_') && messageId.match(/_\d+$/);
-                    return isSplitRecord;
-                  })
+                ? (() => {
+                    // Group emails by thread_subject - show one entry per thread with all PDFs
+                    const threadGroups = new Map<string, ProcessedEmail[]>();
+                    
+                    emails.forEach(email => {
+                      // Use thread_subject if available, otherwise use the full subject as fallback
+                      const threadKey = (email as any).thread_subject || email.email_subject || 'No subject';
+                      
+                      if (!threadGroups.has(threadKey)) {
+                        threadGroups.set(threadKey, []);
+                      }
+                      threadGroups.get(threadKey)!.push(email);
+                    });
+                    
+                    // For each thread group, return the first email as the representative
+                    // but store the count and all related emails for display
+                    const groupedEmails: ProcessedEmail[] = [];
+                    threadGroups.forEach((threadEmails, threadSubject) => {
+                      // Use the first email as the representative
+                      const representative = { ...threadEmails[0] };
+                      
+                      // Count unique PDFs by extracting filenames and deduplicating
+                      const uniquePdfFilenames = new Set<string>();
+                      threadEmails.forEach(email => {
+                        // Extract PDF filename from subject
+                        const subject = email.email_subject || '';
+                        const match = subject.match(/([^-]+\.(pdf|xlsx|xls|doc|docx))$/i);
+                        if (match) {
+                          uniquePdfFilenames.add(match[1].trim());
+                        }
+                      });
+                      
+                      // Use unique count if we found PDF filenames, otherwise use total count
+                      const uniqueCount = uniquePdfFilenames.size > 0 ? uniquePdfFilenames.size : threadEmails.length;
+                      
+                      // Add metadata about the thread
+                      (representative as any)._threadCount = uniqueCount;
+                      (representative as any)._threadEmails = threadEmails;
+                      (representative as any)._threadSubject = threadSubject;
+                      groupedEmails.push(representative);
+                    });
+                    
+                    return groupedEmails;
+                  })()
+                : emails  // Show all individual PDFs
               ).map(email => {
                 const isExpanded = expandedEmails.has(email.id)
                 const status = getEmailStatus(email)
                 const StatusIcon = status.icon
-                const emailLogs = logs.filter(log => log.email_id === email.id)
+                
+                // For grouped emails, collect logs from all emails in the thread
+                let emailLogs: LogEntry[] = [];
+                if (activeView === 'emails' && (email as any)._threadEmails) {
+                  // Collect logs from all emails in the thread
+                  (email as any)._threadEmails.forEach((threadEmail: ProcessedEmail) => {
+                    const threadLogs = logs.filter(log => log.email_id === threadEmail.id);
+                    emailLogs.push(...threadLogs);
+                  });
+                  // Sort by created_at descending
+                  emailLogs.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+                } else {
+                  // For individual emails/PDFs, just get logs for this email
+                  emailLogs = logs.filter(log => log.email_id === email.id);
+                }
                 
                 return (
                   <div key={email.id} className="transition-colors hover:bg-gray-50">
@@ -285,17 +365,31 @@ function Logs() {
                         <div className="flex items-center space-x-3">
                           <p className="text-sm font-medium text-gray-900 truncate">
                             {(() => {
-                              let subject = email.email_subject || 'No subject';
-                              // Remove all 'Fwd: ' prefixes (case insensitive, multiple occurrences)
-                              subject = subject.replace(/^(fwd:\s*)+/gi, '');
-                              // For PDF view, extract just the filename part after ' - '
-                              if (activeView === 'pdfs' && subject.includes(' - ')) {
-                                const parts = subject.split(' - ');
-                                return parts[parts.length - 1];
+                              if (activeView === 'emails') {
+                                // Show the thread subject for email threads
+                                const threadSubject = (email as any)._threadSubject || (email as any).thread_subject || email.email_subject || 'No subject';
+                                // Clean up any Fwd: prefixes
+                                return threadSubject.replace(/^(fwd:\s*)+/gi, '').trim();
+                              } else if (activeView === 'pdfs') {
+                                // For PDF view, show the individual PDF filename
+                                let subject = email.email_subject || 'No subject';
+                                subject = subject.replace(/^(fwd:\s*)+/gi, '').trim();
+                                // Extract just the filename part after ' - '
+                                if (subject.includes(' - ')) {
+                                  const parts = subject.split(' - ');
+                                  return parts[parts.length - 1];
+                                }
+                                return subject;
                               }
-                              return subject;
+                              return email.email_subject || 'No subject';
                             })()}
                           </p>
+                          {/* Show PDF count for threads with multiple PDFs */}
+                          {activeView === 'emails' && (email as any)._threadCount > 1 && (
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-700">
+                              {(email as any)._threadCount} PDFs
+                            </span>
+                          )}
                         </div>
                         <div className="flex items-center space-x-2 mt-1">
                           <p className="text-xs text-gray-500">
@@ -361,9 +455,9 @@ function Logs() {
                     {isExpanded && (
                       <div className="px-4 pb-4 pl-12 border-t border-gray-100">
                         <div className="mt-4">
-                          {/* Processing Timeline */}
+                          {/* Processing Timeline - show first */}
                           {emailLogs.length > 0 && (
-                            <div className="bg-gray-50 rounded-lg p-4">
+                            <div className="bg-gray-50 rounded-lg p-4 mb-4">
                               <h4 className="text-xs font-semibold text-gray-700 uppercase tracking-wider mb-3">
                                 Processing Timeline ({emailLogs.length} events)
                               </h4>
@@ -385,8 +479,151 @@ function Logs() {
                             </div>
                           )}
                           
-                          {/* Extracted Data */}
-                          {email.extracted_data && email.vendor && (
+                          {/* Error Message - ONLY for actual processing failures */}
+                          {email.error_message && email.processing_status === 'failed' && (
+                            <div className="mb-4 bg-red-50 rounded-lg p-4">
+                              <h4 className="text-xs font-semibold text-red-900 uppercase tracking-wider mb-2">
+                                Error Details
+                              </h4>
+                              <p className="text-sm text-red-700">{email.error_message}</p>
+                            </div>
+                          )}
+                          
+                          {/* Missing Fields Summary - for email threads, aggregate from all PDFs */}
+                          {activeView === 'emails' && (email as any)._threadEmails && (() => {
+                            // First deduplicate PDFs by filename
+                            const uniquePDFs = new Map<string, ProcessedEmail>();
+                            (email as any)._threadEmails.forEach((threadEmail: ProcessedEmail) => {
+                              const subject = threadEmail.email_subject || '';
+                              const match = subject.match(/([^-]+\.(pdf|xlsx|xls|doc|docx))$/i);
+                              if (match) {
+                                const filename = match[1].trim();
+                                if (!uniquePDFs.has(filename)) {
+                                  uniquePDFs.set(filename, threadEmail);
+                                }
+                              } else {
+                                // Non-PDF email, include it
+                                uniquePDFs.set(threadEmail.id, threadEmail);
+                              }
+                            });
+                            
+                            // Now aggregate missing fields from unique PDFs only
+                            const fieldsMissing = new Map<string, number>();
+                            let totalWithMissing = 0;
+                            
+                            uniquePDFs.forEach((threadEmail) => {
+                              let hasMissing = false;
+                              if (!threadEmail.account_number) { fieldsMissing.set('account number', (fieldsMissing.get('account number') || 0) + 1); hasMissing = true; }
+                              if (!threadEmail.bank) { fieldsMissing.set('bank', (fieldsMissing.get('bank') || 0) + 1); hasMissing = true; }
+                              if (!threadEmail.sort_code) { fieldsMissing.set('sort code', (fieldsMissing.get('sort code') || 0) + 1); hasMissing = true; }
+                              if (!threadEmail.swift_code) { fieldsMissing.set('SWIFT code', (fieldsMissing.get('SWIFT code') || 0) + 1); hasMissing = true; }
+                              if (!threadEmail.invoice_date) { fieldsMissing.set('invoice date', (fieldsMissing.get('invoice date') || 0) + 1); hasMissing = true; }
+                              if (!threadEmail.due_date) { fieldsMissing.set('due date', (fieldsMissing.get('due date') || 0) + 1); hasMissing = true; }
+                              if (hasMissing) totalWithMissing++;
+                            });
+                            
+                            if (fieldsMissing.size > 0) {
+                              const sortedMissing = Array.from(fieldsMissing.entries())
+                                .sort((a, b) => b[1] - a[1])
+                                .slice(0, 5); // Show top 5 most commonly missing fields
+                              
+                              return (
+                                <div className="mb-4 bg-amber-50 rounded-lg p-4">
+                                  <h4 className="text-xs font-semibold text-amber-700 uppercase tracking-wider mb-2">
+                                    Missing Fields Summary ({totalWithMissing} of {uniquePDFs.size} unique PDFs have missing data)
+                                  </h4>
+                                  <div className="space-y-1">
+                                    {sortedMissing.map(([field, count]) => (
+                                      <p key={field} className="text-sm text-amber-600">
+                                        • {field}: missing in {count} PDFs
+                                      </p>
+                                    ))}
+                                  </div>
+                                </div>
+                              );
+                            }
+                            return null;
+                          })()}
+                          
+                          {/* Confidence Explanation - for individual PDFs only */}
+                          {activeView === 'pdfs' && email.processing_status === 'completed' && email.confidence_explanation && (() => {
+                            // Count how many important fields are missing
+                            const missingFields = [];
+                            if (!email.account_number) missingFields.push('account number');
+                            if (!email.bank) missingFields.push('bank');
+                            if (!email.sort_code) missingFields.push('sort code');
+                            if (!email.swift_code) missingFields.push('SWIFT code');
+                            if (!email.description) missingFields.push('description');
+                            if (!email.invoice_date) missingFields.push('invoice date');
+                            if (!email.due_date) missingFields.push('due date');
+                            
+                            const missingCount = missingFields.length;
+                            
+                            // Show note if any fields are missing
+                            if (missingCount > 0) {
+                              // Many missing fields (>3) - amber warning
+                              if (missingCount > 3) {
+                                return (
+                                  <div className="mb-4 bg-amber-50 rounded-lg p-4">
+                                    <h4 className="text-xs font-semibold text-amber-700 uppercase tracking-wider mb-2">
+                                      Multiple fields couldn't be extracted ({missingCount} missing)
+                                    </h4>
+                                    <p className="text-sm text-amber-600">{email.confidence_explanation}</p>
+                                    <p className="text-xs text-amber-500 mt-2">Missing: {missingFields.join(', ')}</p>
+                                  </div>
+                                );
+                              }
+                              // Few missing fields (1-3) - subtle gray note
+                              else {
+                                return (
+                                  <div className="mb-4 bg-gray-50 rounded-lg p-4">
+                                    <h4 className="text-xs font-semibold text-gray-600 uppercase tracking-wider mb-2">
+                                      Note: {missingFields.join(', ')} not found
+                                    </h4>
+                                    <p className="text-sm text-gray-500">{email.confidence_explanation}</p>
+                                  </div>
+                                );
+                              }
+                            }
+                            return null;
+                          })()}
+                          
+                          {/* Show all PDFs in this thread if in emails view */}
+                          {activeView === 'emails' && (email as any)._threadEmails && (email as any)._threadEmails.length > 1 && (
+                            <div className="bg-blue-50 rounded-lg p-4">
+                              <h4 className="text-xs font-semibold text-blue-900 uppercase tracking-wider mb-3">
+                                PDFs in this email thread ({(email as any)._threadCount} files)
+                              </h4>
+                              <div className="space-y-2 max-h-96 overflow-y-auto pr-2">
+                                {(email as any)._threadEmails.map((threadEmail: ProcessedEmail) => {
+                                  // Extract just the PDF filename from the subject
+                                  let pdfName = threadEmail.email_subject || '';
+                                  pdfName = pdfName.replace(/^(fwd:\s*)+/gi, '').trim();
+                                  if (pdfName.includes(' - ')) {
+                                    const parts = pdfName.split(' - ');
+                                    pdfName = parts[parts.length - 1];
+                                  }
+                                  
+                                  return (
+                                    <div key={threadEmail.id} className="flex items-center justify-between text-sm">
+                                      <div className="flex items-center space-x-2">
+                                        <FileText className="w-4 h-4 text-blue-500" />
+                                        <span className="text-blue-900">{pdfName}</span>
+                                      </div>
+                                      {threadEmail.vendor && (
+                                        <span className="text-blue-600 text-xs">
+                                          {threadEmail.vendor} - {threadEmail.currency} {threadEmail.total}
+                                        </span>
+                                      )}
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          )}
+                          
+                          {/* Extracted Data - only show in PDFs view for individual PDFs, not in emails view */}
+                          {activeView === 'pdfs' && email.extracted_data && email.vendor && (
                             <div className="mt-4 bg-blue-50 rounded-lg p-4">
                               <h4 className="text-xs font-semibold text-blue-900 uppercase tracking-wider mb-3">
                                 Extracted Invoice Data
@@ -415,59 +652,6 @@ function Logs() {
                               </div>
                             </div>
                           )}
-                          
-                          {/* Error Message - ONLY for actual processing failures */}
-                          {email.error_message && email.processing_status === 'failed' && (
-                            <div className="mt-4 bg-red-50 rounded-lg p-4">
-                              <h4 className="text-xs font-semibold text-red-900 uppercase tracking-wider mb-2">
-                                Error Details
-                              </h4>
-                              <p className="text-sm text-red-700">{email.error_message}</p>
-                            </div>
-                          )}
-                          
-                          {/* Confidence Explanation - show different styles based on missing field count */}
-                          {email.processing_status === 'completed' && email.confidence_explanation && (() => {
-                            // Count how many important fields are missing
-                            const missingFields = [];
-                            if (!email.account_number) missingFields.push('account number');
-                            if (!email.bank) missingFields.push('bank');
-                            if (!email.sort_code) missingFields.push('sort code');
-                            if (!email.swift_code) missingFields.push('SWIFT code');
-                            if (!email.description) missingFields.push('description');
-                            if (!email.invoice_date) missingFields.push('invoice date');
-                            if (!email.due_date) missingFields.push('due date');
-                            
-                            const missingCount = missingFields.length;
-                            
-                            // Show note if any fields are missing
-                            if (missingCount > 0) {
-                              // Many missing fields (>3) - amber warning
-                              if (missingCount > 3) {
-                                return (
-                                  <div className="mt-4 bg-amber-50 rounded-lg p-4">
-                                    <h4 className="text-xs font-semibold text-amber-700 uppercase tracking-wider mb-2">
-                                      Multiple fields couldn't be extracted ({missingCount} missing)
-                                    </h4>
-                                    <p className="text-sm text-amber-600">{email.confidence_explanation}</p>
-                                    <p className="text-xs text-amber-500 mt-2">Missing: {missingFields.join(', ')}</p>
-                                  </div>
-                                );
-                              }
-                              // Few missing fields (1-3) - subtle gray note
-                              else {
-                                return (
-                                  <div className="mt-4 bg-gray-50 rounded-lg p-4">
-                                    <h4 className="text-xs font-semibold text-gray-600 uppercase tracking-wider mb-2">
-                                      Note: {missingFields.join(', ')} not found
-                                    </h4>
-                                    <p className="text-sm text-gray-500">{email.confidence_explanation}</p>
-                                  </div>
-                                );
-                              }
-                            }
-                            return null;
-                          })()}
                         </div>
                       </div>
                     )}
