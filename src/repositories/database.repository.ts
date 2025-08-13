@@ -38,6 +38,8 @@ export interface Email {
   error_message?: string;
   agentmail_thread_id?: string;
   agentmail_message_id?: string;
+  document_types?: string[]; // New: types of documents found
+  document_count?: number; // New: count of documents
   created_at: string;
   updated_at: string;
 }
@@ -51,6 +53,11 @@ export interface Invoice {
   confidence_explanation?: string;
   exported_to_sheets?: boolean;
   sheet_row_number?: number;
+  document_type?: string; // New: type of document (invoice, contract, etc.)
+  reference_number?: string; // New: generic reference (invoice_number for invoices)
+  document_date?: string; // New: generic date field
+  parties?: Record<string, any>; // New: parties involved
+  metadata?: Record<string, any>; // New: additional metadata
   created_at: string;
   updated_at: string;
 }

@@ -114,6 +114,7 @@ router.post('/agentmail',
       }
       
       // Create the initial processing record IMMEDIATELY
+      // Default to invoice type for now, will auto-detect in future
       const { data: emailRecord, error: emailError } = await supabase
         .from('processed_emails')
         .insert({
@@ -121,7 +122,9 @@ router.post('/agentmail',
           email_subject: data.subject || 'No subject',
           email_from: senderEmail,
           email_message_id: messageId,
-          processing_status: 'processing'
+          processing_status: 'processing',
+          document_types: ['invoice'], // Default, will detect later
+          document_count: 0
         })
         .select()
         .single();
