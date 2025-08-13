@@ -13,10 +13,13 @@ Transform your invoice processing workflow with real-time AI automation. Send in
 ## ✨ What's New (v2.2.0) - Export Functionality Release
 
 ### Export Features
-- 📊 **Multi-Format Export** - Excel, CSV, JSON, Google Sheets
-- 📥 **Direct Downloads** - Browser-based file downloads
-- 🔍 **Filtered Exports** - Export by date range, document type
+- 📊 **Multi-Format Export** - Excel, CSV, JSON, Google Sheets (coming soon)
+- 📥 **Direct Downloads** - Browser-based file downloads with proper MIME types
+- 🔍 **Filtered Exports** - Export currently filtered invoices with one click
 - ✅ **Format Detection** - Auto-detect available export formats
+- 🎨 **Export UI** - Beautiful modal with format cards, icons, and descriptions
+- 📝 **Custom Filenames** - Optional custom naming for exported files
+- ⚡ **Smart Selection** - Export all or selected documents based on current view
 
 ## Previous Release (v2.1.0) - Modular Architecture Release
 
@@ -257,11 +260,12 @@ The recovery system:
 - Vendor counts
 - Recent invoice tracking
 
-### Export Options (Coming Soon)
-- Google Sheets
-- Excel (.xlsx)
-- CSV
-- PDF Reports
+### Export Options
+- ✅ Excel (.xlsx) - Full formatting with all fields
+- ✅ CSV (.csv) - Universal format with UTF-8 support
+- ✅ JSON (.json) - Machine-readable with metadata
+- 🔜 Google Sheets - Direct integration (coming soon)
+- 🔜 PDF Reports - Formatted reports (coming soon)
 
 ## 🏗️ Project Structure
 

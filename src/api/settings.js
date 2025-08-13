@@ -1,6 +1,8 @@
 import express from 'express';
 import { supabase } from '../utils/supabaseServer.js';
-import { logger } from '../services/logger.js';
+
+// Use global logger if available, otherwise use console
+const logger = global.logger || console;
 
 const router = express.Router();
 

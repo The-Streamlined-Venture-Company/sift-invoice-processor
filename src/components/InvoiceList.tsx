@@ -1,11 +1,13 @@
 import React, { useState, useEffect } from 'react';
-import { FileText, Calendar, DollarSign, Building, Download, Filter, ChevronDown, CalendarDays } from 'lucide-react';
+import { FileText, Calendar, DollarSign, Building, Filter, ChevronDown, CalendarDays } from 'lucide-react';
 import { formatCurrency } from '../utils/currency';
 import { format, startOfMonth, endOfMonth, subMonths, isWithinInterval } from 'date-fns';
 import DatePicker from 'react-datepicker';
 import 'react-datepicker/dist/react-datepicker.css';
 import '../styles/datepicker.css';
 import ConfigurableTable from './ConfigurableTable';
+import ExportButton from './ExportButton';
+import ExportModal from './ExportModal';
 import { Invoice, TimeFrame } from '../types';
 import { api } from '../utils/api.js';
 
@@ -28,7 +30,8 @@ export default function InvoiceList(): JSX.Element {
   const [filter, setFilter] = useState<string>('all');
   const [timeFrame, setTimeFrame] = useState<TimeFrame>('last-3-months');
   const [showTimeDropdown, setShowTimeDropdown] = useState<boolean>(false);
-  const [showExportDropdown, setShowExportDropdown] = useState<boolean>(false);
+  const [showExportModal, setShowExportModal] = useState<boolean>(false);
+  const [selectedDocumentIds, setSelectedDocumentIds] = useState<string[]>([]);
   const [showDatePicker, setShowDatePicker] = useState<boolean>(false);
   const [startDate, setStartDate] = useState<Date | null>(null);
   const [endDate, setEndDate] = useState<Date | null>(null);
@@ -46,14 +49,13 @@ export default function InvoiceList(): JSX.Element {
   useEffect(() => {
     const handleClickOutside = (): void => {
       setShowTimeDropdown(false);
-      setShowExportDropdown(false);
     };
     
-    if (showTimeDropdown || showExportDropdown) {
+    if (showTimeDropdown) {
       document.addEventListener('click', handleClickOutside);
       return () => document.removeEventListener('click', handleClickOutside);
     }
-  }, [showTimeDropdown, showExportDropdown]);
+  }, [showTimeDropdown]);
 
   const filterInvoicesByTimeFrame = (): void => {
     let filtered = [...invoices];
@@ -124,11 +126,11 @@ export default function InvoiceList(): JSX.Element {
     setFilteredInvoices(filtered);
   };
 
-  const handleExport = (format: string): void => {
-    logger.info(`Exporting ${filteredInvoices.length} invoices as ${format}`);
-    setShowExportDropdown(false);
-    // TODO: Implement actual export functionality
-    alert(`Export to ${format} functionality coming soon!`);
+  const handleExportClick = (): void => {
+    // Get IDs of currently filtered invoices
+    const documentIds = currencyFilteredInvoices.map(inv => inv.id);
+    setSelectedDocumentIds(documentIds);
+    setShowExportModal(true);
   };
 
   const getTimeFrameLabel = (): string => {
@@ -361,47 +363,11 @@ export default function InvoiceList(): JSX.Element {
 
           {/* Right side - Export Actions */}
           <div className="flex gap-2 items-center">
-            <div className="relative">
-              <button
-                onClick={(e: React.MouseEvent) => {
-                  e.stopPropagation();
-                  setShowExportDropdown(!showExportDropdown);
-                  setShowTimeDropdown(false);
-                }}
-                className="flex items-center gap-2 px-3 py-1.5 bg-teal-600 text-white rounded-md hover:bg-teal-700 text-sm font-medium"
-              >
-                <Download className="w-4 h-4" />
-                Export
-              </button>
-              {showExportDropdown && (
-                <div className="absolute top-full right-0 mt-1 bg-white border border-gray-200 rounded-md shadow-lg z-10 min-w-[150px]" onClick={(e: React.MouseEvent) => e.stopPropagation()}>
-                  <button
-                    onClick={() => handleExport('Google Sheets')}
-                    className="block w-full text-left px-3 py-2 text-sm hover:bg-gray-50"
-                  >
-                    Google Sheets
-                  </button>
-                  <button
-                    onClick={() => handleExport('Excel')}
-                    className="block w-full text-left px-3 py-2 text-sm hover:bg-gray-50"
-                  >
-                    Excel (.xlsx)
-                  </button>
-                  <button
-                    onClick={() => handleExport('CSV')}
-                    className="block w-full text-left px-3 py-2 text-sm hover:bg-gray-50"
-                  >
-                    CSV
-                  </button>
-                  <button
-                    onClick={() => handleExport('PDF')}
-                    className="block w-full text-left px-3 py-2 text-sm hover:bg-gray-50"
-                  >
-                    PDF Report
-                  </button>
-                </div>
-              )}
-            </div>
+            <ExportButton
+              onClick={handleExportClick}
+              selectedCount={currencyFilteredInvoices.length}
+              className="text-sm"
+            />
           </div>
         </div>
       </div>
@@ -542,6 +508,13 @@ export default function InvoiceList(): JSX.Element {
 
       {/* Invoice List with Configurable Columns */}
       <ConfigurableTable invoices={currencyFilteredInvoices} />
+
+      {/* Export Modal */}
+      <ExportModal
+        isOpen={showExportModal}
+        onClose={() => setShowExportModal(false)}
+        selectedDocumentIds={selectedDocumentIds}
+      />
     </div>
   );
 }

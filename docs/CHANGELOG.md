@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [2.2.0] - 2025-01-13
 
 ### Added
-- **Export Functionality** - Multi-format export system implementation
+- **Export Functionality** - Complete multi-format export system with UI
   - Excel (.xlsx) export with full formatting and column widths
   - CSV export with proper escaping and UTF-8 BOM support
   - JSON export with metadata wrapper
@@ -16,17 +16,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - File download with proper MIME types and headers
   - Export format availability endpoint
   - Support for filtered exports and document selection
+  
+- **Export UI Components** - User-friendly export interface
+  - ExportButton component with dynamic text (Export All/Export X Selected)
+  - ExportModal component with format selection cards
+  - Visual format icons and descriptions
+  - Custom filename input option
+  - Loading states and error handling
+  - Integrated into InvoiceList component
 
 ### Changed
 - Enhanced ExportService with improved implementations
 - Excel exporter now includes all document fields
 - CSV exporter properly handles special characters
 - Export endpoints support both specific documents and filtered exports
+- InvoiceList now uses new export components instead of dropdown
 
 ### Technical Improvements
 - Buffer-based file generation for downloads
 - Proper error handling in export pipeline
 - Client-specific format availability checks
+- Responsive modal design with accessibility features
+- Automatic file download handling in browser
 
 ## [2.1.0] - 2025-01-13
 

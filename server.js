@@ -12,6 +12,7 @@ import emailRoutes from './src/api/emails.js';
 import invoiceRoutes from './src/api/invoices.js';
 import settingsRoutes from './src/api/settings.js';
 import logsRoutes from './src/api/logs.js';
+import exportRoutes from './src/api/export.js';
 import { startDevPolling } from './src/services/devPollingService.js';
 import fetch from 'node-fetch';
 
@@ -79,6 +80,7 @@ app.use('/api/emails', emailRoutes); // No rate limit for emails endpoint during
 app.use('/api/invoices', invoiceRoutes); // Invoice-centric API
 app.use('/api/settings', settingsRoutes); // Settings management
 app.use('/api/logs', logsRoutes); // Processing logs
+app.use('/api/export', exportRoutes); // Export functionality
 
 // Health check endpoints
 app.get('/health', (req, res) => {

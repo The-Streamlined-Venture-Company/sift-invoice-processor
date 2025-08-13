@@ -204,6 +204,31 @@ Documents_Export_2025-01-13.xlsx
 }
 ```
 
+## UI Components
+
+### Export Button
+The export button is integrated into the InvoiceList component and displays:
+- "Export All" when no documents are selected
+- "Export X Selected" when specific documents are selected
+- Located in the top-right corner of the invoice list
+- Uses a download icon for easy recognition
+
+### Export Modal
+The export modal provides a user-friendly interface for:
+- **Format Selection**: Visual cards for each export format with icons and descriptions
+- **Availability Status**: Shows which formats are currently available
+- **Custom Filename**: Option to specify a custom filename or use auto-generated names
+- **Export Info**: Shows how many documents will be exported
+- **Loading States**: Visual feedback during export processing
+- **Error Handling**: Clear error messages if export fails
+
+### Features
+- **Smart Selection**: Automatically includes currently filtered documents
+- **Format Detection**: Fetches available formats from the API
+- **File Downloads**: Handles browser-based file downloads with correct MIME types
+- **Responsive Design**: Works on all screen sizes
+- **Keyboard Accessible**: Full keyboard navigation support
+
 ## Usage Examples
 
 ### Export All Documents
@@ -288,6 +313,38 @@ const response = await fetch('/api/export/json', {
 - Excel: Ensure Excel 2007+ compatibility
 - CSV: Check delimiter settings in your application
 - JSON: Validate JSON structure
+
+## UI Implementation Details
+
+### Export Button Component
+```typescript
+// Located at: src/components/ExportButton.tsx
+<ExportButton 
+  onClick={handleExportClick}
+  selectedCount={selectedDocuments.length}
+  disabled={isExporting}
+/>
+```
+
+### Export Modal Component
+```typescript
+// Located at: src/components/ExportModal.tsx
+<ExportModal
+  isOpen={showExportModal}
+  onClose={() => setShowExportModal(false)}
+  selectedDocumentIds={selectedIds}
+  filters={activeFilters}
+/>
+```
+
+### Integration in InvoiceList
+The export functionality is seamlessly integrated into the invoice list:
+1. Export button appears in the action bar
+2. Clicking opens the modal with format options
+3. Modal fetches available formats from `/api/export/formats`
+4. User selects format and optional filename
+5. Export request sent to appropriate endpoint
+6. File downloads automatically or shows success message
 
 ## Future Enhancements
 
