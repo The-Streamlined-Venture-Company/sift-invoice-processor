@@ -32,7 +32,7 @@ export const processIncomingEmail = async (emailData, agentmailInbox) => {
 
     return emailRecord;
   } catch (error) {
-    console.error('Error processing incoming email:', error);
+    logger.error('Error processing incoming email:', error);
     throw error;
   }
 };
@@ -88,7 +88,7 @@ const processEmailAsync = async (emailId, emailData, client) => {
     }
 
   } catch (error) {
-    console.error('Error in async email processing:', error);
+    logger.error('Error in async email processing:', error);
     
     await supabase
       .from('processed_emails')
@@ -124,7 +124,7 @@ export const reprocessEmail = async (emailId, clientId) => {
 
     return { success: true, message: 'Reprocessing initiated' };
   } catch (error) {
-    console.error('Error reprocessing email:', error);
+    logger.error('Error reprocessing email:', error);
     throw error;
   }
 };

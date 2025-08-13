@@ -46,19 +46,19 @@ async function executeSQLQuery(query) {
 
 async function createTables() {
   try {
-    console.log('Creating database tables...');
+    logger.info('Creating database tables...');
     
     // Read SQL file
     const sql = fs.readFileSync('/tmp/create_tables.sql', 'utf8');
     
     // Clean and execute the entire SQL as one block first
-    console.log('Executing complete SQL script...');
+    logger.info('Executing complete SQL script...');
     const result = await executeSQLQuery(sql);
     
     if (result.success) {
-      console.log('✅ SQL script executed successfully');
+      logger.info('✅ SQL script executed successfully');
     } else {
-      console.log('⚠️  Direct execution failed, trying statement by statement...');
+      logger.info('⚠️  Direct execution failed, trying statement by statement...');
       
       // Execute SQL statements one by one
       const statements = sql.split(';').filter(s => s.trim() && !s.trim().startsWith('--'));
@@ -75,10 +75,10 @@ async function createTables() {
       }
     }
     
-    console.log('✅ Tables creation attempted');
+    logger.info('✅ Tables creation attempted');
     
     // Test if tables exist by querying them
-    console.log('Testing table creation...');
+    logger.info('Testing table creation...');
     
     const { data: clientsData, error: clientsError } = await supabase
       .from('clients')
@@ -86,7 +86,7 @@ async function createTables() {
       .limit(0);
     
     if (!clientsError) {
-      console.log('✅ Clients table exists and is accessible');
+      logger.info('✅ Clients table exists and is accessible');
     } else {
       console.log('❌ Clients table check failed:', clientsError.message);
     }
@@ -97,7 +97,7 @@ async function createTables() {
       .limit(0);
     
     if (!emailsError) {
-      console.log('✅ Processed_emails table exists and is accessible');
+      logger.info('✅ Processed_emails table exists and is accessible');
     } else {
       console.log('❌ Processed_emails table check failed:', emailsError.message);
     }
@@ -108,13 +108,13 @@ async function createTables() {
       .limit(0);
     
     if (!configsError) {
-      console.log('✅ AI_configs table exists and is accessible');
+      logger.info('✅ AI_configs table exists and is accessible');
     } else {
       console.log('❌ AI_configs table check failed:', configsError.message);
     }
     
   } catch (error) {
-    console.error('Error creating tables:', error);
+    logger.error('Error creating tables:', error);
   }
 }
 

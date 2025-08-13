@@ -466,21 +466,21 @@ export async function testOCR(pdfPath: string): Promise<void> {
     const pdfBuffer = await fs.readFile(pdfPath);
     const filename = path.basename(pdfPath);
     
-    console.log(`Testing OCR with: ${filename}`);
+    logger.info(`Testing OCR with: ${filename}`);
     const result = await processWithMistralOCR(pdfBuffer, filename);
     
     if (result.success) {
-      console.log('✅ OCR test successful');
-      console.log(`   Invoices found: ${result.invoices?.length || 0}`);
-      console.log(`   Processing time: ${result.processingTime}ms`);
+      logger.info('✅ OCR test successful');
+      logger.info(`   Invoices found: ${result.invoices?.length || 0}`);
+      logger.info(`   Processing time: ${result.processingTime}ms`);
       
       const resultsPath = pdfPath.replace('.pdf', '_ocr_results.json');
       await fs.writeFile(resultsPath, JSON.stringify(result, null, 2));
-      console.log(`💾 Results saved to: ${resultsPath}`);
+      logger.info(`💾 Results saved to: ${resultsPath}`);
     } else {
       console.log('❌ OCR test failed:', result.error);
     }
   } catch (error) {
-    console.error('Test failed:', error);
+    logger.error('Test failed:', error);
   }
 }

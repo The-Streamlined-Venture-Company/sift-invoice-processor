@@ -14,11 +14,11 @@ const checkSheetsConfiguration = async () => {
     const serviceAccountPath = process.env.GOOGLE_SERVICE_ACCOUNT_PATH || './google-service-account.json';
     await fs.access(path.resolve(serviceAccountPath));
     sheetsConfigured = true;
-    console.log('✅ Google Sheets integration available');
+    logger.info('✅ Google Sheets integration available');
   } catch {
     sheetsConfigured = false;
-    console.log('⚠️  Google Sheets not configured - app will work without sheet export');
-    console.log('   To enable: Follow docs/guides/GOOGLE_SHEETS_SETUP.md');
+    logger.info('⚠️  Google Sheets not configured - app will work without sheet export');
+    logger.info('   To enable: Follow docs/guides/GOOGLE_SHEETS_SETUP.md');
   }
 };
 
@@ -50,7 +50,7 @@ const initializeAuth = async () => {
 export const addToGoogleSheet = async (spreadsheetId, invoiceData, sheetSettings = {}) => {
   // Skip if Google Sheets not configured
   if (!sheetsConfigured) {
-    console.log('📊 Skipping Google Sheets export (not configured)');
+    logger.info('📊 Skipping Google Sheets export (not configured)');
     return { 
       success: false, 
       skipped: true,
@@ -60,7 +60,7 @@ export const addToGoogleSheet = async (spreadsheetId, invoiceData, sheetSettings
 
   // Also skip if no spreadsheet ID provided
   if (!spreadsheetId) {
-    console.log('📊 No spreadsheet ID provided - skipping export');
+    logger.info('📊 No spreadsheet ID provided - skipping export');
     return { 
       success: false, 
       skipped: true,
@@ -112,7 +112,7 @@ export const addToGoogleSheet = async (spreadsheetId, invoiceData, sheetSettings
       requestBody: { values }
     });
 
-    console.log('✅ Data added to Google Sheet successfully');
+    logger.info('✅ Data added to Google Sheet successfully');
     return { 
       success: true, 
       updatedRange: response.data.updates.updatedRange,
@@ -173,7 +173,7 @@ export const createSpreadsheet = async (title, clientEmail) => {
       }
     });
 
-    console.log(`✅ Created new spreadsheet: ${title}`);
+    logger.info(`✅ Created new spreadsheet: ${title}`);
     return { 
       success: true, 
       spreadsheetId,
@@ -181,7 +181,7 @@ export const createSpreadsheet = async (title, clientEmail) => {
     };
 
   } catch (error) {
-    console.error('Error creating spreadsheet:', error);
+    logger.error('Error creating spreadsheet:', error);
     return { 
       success: false, 
       error: error.message 

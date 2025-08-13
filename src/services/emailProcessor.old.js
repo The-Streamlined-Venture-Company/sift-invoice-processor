@@ -51,7 +51,7 @@ export const processIncomingEmail = async (emailData, agentmailInbox, existingEm
         .single();
       
       if (existingBySubject) {
-        console.log(`⚠️ Email already processed: ${emailData.subject}`);
+        logger.info(`⚠️ Email already processed: ${emailData.subject}`);
         return existingBySubject; // Return existing record instead of creating duplicate
       }
       
@@ -100,7 +100,7 @@ export const processIncomingEmail = async (emailData, agentmailInbox, existingEm
 
     return emailRecord;
   } catch (error) {
-    console.error('Error processing incoming email:', error);
+    logger.error('Error processing incoming email:', error);
     throw error;
   }
 };
@@ -123,9 +123,9 @@ const processEmailAsync = async (emailId, emailData, client) => {
     
     // CRITICAL: Check if attachments exist and are properly loaded
     if (!emailData.attachments || emailData.attachments.length === 0) {
-      console.warn('⚠️ No attachments found in email data');
-      console.warn('   Subject:', emailData.subject);
-      console.warn('   From:', emailData.from);
+      logger.warn('⚠️ No attachments found in email data');
+      logger.warn('   Subject:', emailData.subject);
+      logger.warn('   From:', emailData.from);
       
       // If we expect attachments but don't have them, this is a problem
       // Check for invoice-related keywords in subject
@@ -171,12 +171,12 @@ const processEmailAsync = async (emailId, emailData, client) => {
           attachment.filename?.toLowerCase().endsWith('.zip') ||
           (attachment.buffer && isZipFile(attachment.buffer))) {
         
-        console.log(`📦 Found ZIP file: ${attachment.filename}`);
+        logger.info(`📦 Found ZIP file: ${attachment.filename}`);
         
         // Get ZIP info for logging
         const zipInfo = getZipInfo(attachment.buffer);
         if (zipInfo) {
-          console.log(`   Contents: ${zipInfo.pdfCount} PDFs, ${zipInfo.imageCount} images, ${zipInfo.otherCount} other files`);
+          logger.info(`   Contents: ${zipInfo.pdfCount} PDFs, ${zipInfo.imageCount} images, ${zipInfo.otherCount} other files`);
           await logProcessingEvent(
             emailId,
             EventTypes.ATTACHMENT_RECEIVED,
@@ -203,9 +203,9 @@ const processEmailAsync = async (emailId, emailData, client) => {
             });
           }
           
-          console.log(`✅ Extracted ${extractedFiles.length} files from ${attachment.filename}`);
+          logger.info(`✅ Extracted ${extractedFiles.length} files from ${attachment.filename}`);
         } catch (error) {
-          console.error(`❌ Failed to extract ZIP file ${attachment.filename}:`, error);
+          logger.error(`❌ Failed to extract ZIP file ${attachment.filename}:`, error);
           await logProcessingEvent(
             emailId,
             EventTypes.ERROR,
@@ -221,7 +221,7 @@ const processEmailAsync = async (emailId, emailData, client) => {
 
     // Replace original attachments with processed ones (including extracted from ZIPs)
     if (processedAttachments.length > 0) {
-      console.log(`📎 Total attachments to process: ${processedAttachments.length} (after ZIP extraction)`);
+      logger.info(`📎 Total attachments to process: ${processedAttachments.length} (after ZIP extraction)`);
     }
 
     for (const attachment of processedAttachments) {
@@ -232,7 +232,7 @@ const processEmailAsync = async (emailId, emailData, client) => {
           pdfAttachments.push(attachment);
           const fromZipNote = attachment.fromZip ? ` (from ${attachment.fromZip})` : '';
           const provider = 'Sift AI';
-          console.log(`📄 PDF queued for ${provider}: ${attachment.filename}${fromZipNote}`);
+          logger.info(`📄 PDF queued for ${provider}: ${attachment.filename}${fromZipNote}`);
           await logProcessingEvent(
             emailId,
             EventTypes.PDF_DETECTED,
@@ -280,7 +280,7 @@ const processEmailAsync = async (emailId, emailData, client) => {
     
     // Multi-layer fallback system for maximum reliability
     if (pdfAttachments.length > 0) {
-      console.log(`🎯 Processing ${pdfAttachments.length} PDFs with Sift AI`);
+      logger.info(`🎯 Processing ${pdfAttachments.length} PDFs with Sift AI`);
       
       try {
         // Process all PDFs with Mistral OCR
@@ -341,7 +341,7 @@ const processEmailAsync = async (emailId, emailData, client) => {
             }
           } else {
             // No invoices found - this is not necessarily an error
-            console.log('⚠️ No invoices detected in this document');
+            logger.info('⚠️ No invoices detected in this document');
             extractedData = {
               data: {
                 message: 'No invoices found in document',
@@ -399,7 +399,7 @@ const processEmailAsync = async (emailId, emailData, client) => {
             };
           } else {
             // No invoices found in any PDFs
-            console.log('⚠️ No invoices detected in any of the PDFs');
+            logger.info('⚠️ No invoices detected in any of the PDFs');
             extractedData = {
               data: {
                 message: 'No invoices found in documents',
@@ -413,14 +413,14 @@ const processEmailAsync = async (emailId, emailData, client) => {
           
           // Log total cost for all PDFs
           if (totalUsage.totalCost > 0) {
-            console.log('💰 Total Processing Cost:');
-            console.log(`   OCR: $${totalUsage.ocrCost.toFixed(4)} (${totalUsage.ocrPages} pages)`);
-            console.log(`   Extraction: $${totalUsage.extractionCost.toFixed(4)} (~${totalUsage.extractionTokens} tokens)`);
-            console.log(`   Total: $${totalUsage.totalCost.toFixed(4)}`);
+            logger.info('💰 Total Processing Cost:');
+            logger.info(`   OCR: $${totalUsage.ocrCost.toFixed(4)} (${totalUsage.ocrPages} pages)`);
+            logger.info(`   Extraction: $${totalUsage.extractionCost.toFixed(4)} (~${totalUsage.extractionTokens} tokens)`);
+            logger.info(`   Total: $${totalUsage.totalCost.toFixed(4)}`);
           }
         }
         
-        console.log('✅ AI processing successful');
+        logger.info('✅ AI processing successful');
         
         // Log AI completion
         await logProcessingEvent(
@@ -436,20 +436,20 @@ const processEmailAsync = async (emailId, emailData, client) => {
         
         // Log total cost for all processing
         if (totalUsage.totalCost > 0) {
-          console.log('💰 Processing Cost:');
-          console.log(`   OCR: $${totalUsage.ocrCost.toFixed(4)} (${totalUsage.ocrPages} pages)`);
-          console.log(`   Extraction: $${totalUsage.extractionCost.toFixed(4)} (~${totalUsage.extractionTokens} tokens)`);
-          console.log(`   Total: $${totalUsage.totalCost.toFixed(4)}`);
+          logger.info('💰 Processing Cost:');
+          logger.info(`   OCR: $${totalUsage.ocrCost.toFixed(4)} (${totalUsage.ocrPages} pages)`);
+          logger.info(`   Extraction: $${totalUsage.extractionCost.toFixed(4)} (~${totalUsage.extractionTokens} tokens)`);
+          logger.info(`   Total: $${totalUsage.totalCost.toFixed(4)}`);
         }
       } catch (mistralError) {
-        console.error('❌ Mistral AI processing failed');
+        logger.error('❌ Mistral AI processing failed');
         console.error('   Error:', mistralError.message);
         throw new Error(`AI processing failed: ${mistralError.message}`);
       }
       
       // Check if we got multiple invoices
       if (extractedData && extractedData.multiple_invoices) {
-          console.log(`📄 Processing ${extractedData.invoice_count} invoices from the same email`);
+          logger.info(`📄 Processing ${extractedData.invoice_count} invoices from the same email`);
           await logProcessingEvent(
             emailId,
             EventTypes.MULTIPLE_INVOICES_DETECTED,
@@ -466,7 +466,7 @@ const processEmailAsync = async (emailId, emailData, client) => {
           // Process each invoice separately
           for (let invoiceIndex = 0; invoiceIndex < extractedData.invoices.length; invoiceIndex++) {
             const invoice = extractedData.invoices[invoiceIndex];
-            console.log(`   Processing invoice: ${invoice.filename}`);
+            logger.info(`   Processing invoice: ${invoice.filename}`);
             
             // Create a separate record for each invoice
             // Wrap the data in the expected structure
@@ -486,7 +486,7 @@ const processEmailAsync = async (emailId, emailData, client) => {
               .single();
             
             if (existingEmail) {
-              console.log(`⚠️ Skipping duplicate: ${subjectWithFile}`);
+              logger.info(`⚠️ Skipping duplicate: ${subjectWithFile}`);
               continue; // Skip this invoice, it's already processed
             }
             
@@ -572,7 +572,7 @@ const processEmailAsync = async (emailId, emailData, client) => {
         }
     } else {
       // No PDFs to process - likely just text or images
-      console.log('⚠️ No PDFs found to process');
+      logger.info('⚠️ No PDFs found to process');
       // Return a no-invoice result
       extractedData = {
         data: {
@@ -587,7 +587,7 @@ const processEmailAsync = async (emailId, emailData, client) => {
 
     // Check if we found no invoices (which is OK, not an error)
     if (extractedData.no_invoices_found) {
-      console.log('📄 Document processed: No invoices found');
+      logger.info('📄 Document processed: No invoices found');
       await supabase
         .from('processed_emails')
         .update({
@@ -694,7 +694,7 @@ const processEmailAsync = async (emailId, emailData, client) => {
     }
 
   } catch (error) {
-    console.error('Error in async email processing:', error);
+    logger.error('Error in async email processing:', error);
     
     // Create detailed error report
     const errorDetails = {
@@ -757,7 +757,7 @@ export const reprocessEmail = async (emailId, clientId) => {
 
     return { success: true, message: 'Reprocessing initiated' };
   } catch (error) {
-    console.error('Error reprocessing email:', error);
+    logger.error('Error reprocessing email:', error);
     throw error;
   }
 };

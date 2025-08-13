@@ -100,7 +100,7 @@ export const authenticateUser = async (
     
     next();
   } catch (error) {
-    console.error('Authentication error:', error);
+    logger.error('Authentication error:', error);
     res.status(401).json({ error: 'Authentication failed' });
   }
 };

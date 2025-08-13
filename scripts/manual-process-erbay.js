@@ -13,7 +13,7 @@ const supabase = createClient(
 const AGENTMAIL_API_KEY = process.env.AGENTMAIL_API_KEY;
 
 async function processErbayEmail() {
-  console.log('🔍 Looking for Erbay email in AgentMail...\n');
+  logger.info('🔍 Looking for Erbay email in AgentMail...\n');
   
   // Use siftmail as the inbox ID (without @agentmail.to)
   const inboxId = 'siftmail';
@@ -21,7 +21,7 @@ async function processErbayEmail() {
   // First, get the list of threads
   const threadsUrl = `https://api.agentmail.to/inboxes/${inboxId}/threads`;
   
-  console.log(`Fetching threads from: ${threadsUrl}`);
+  logger.info(`Fetching threads from: ${threadsUrl}`);
   
   const threadsResponse = await fetch(threadsUrl, {
     headers: {
@@ -38,7 +38,7 @@ async function processErbayEmail() {
   }
   
   const threadsData = await threadsResponse.json();
-  console.log(`Found ${threadsData.data?.length || 0} threads\n`);
+  logger.info(`Found ${threadsData.data?.length || 0} threads\n`);
   
   // Find the Erbay email
   const erbayThread = threadsData.data?.find(thread => 
@@ -47,15 +47,15 @@ async function processErbayEmail() {
   );
   
   if (!erbayThread) {
-    console.log('Available threads:');
+    logger.info('Available threads:');
     threadsData.data?.slice(0, 5).forEach(t => {
-      console.log(`  - ${t.subject}`);
+      logger.info(`  - ${t.subject}`);
     });
-    console.error('\n❌ Could not find Erbay email');
+    logger.error('\n❌ Could not find Erbay email');
     return;
   }
   
-  console.log('✅ Found Erbay thread:');
+  logger.info('✅ Found Erbay thread:');
   console.log('   Subject:', erbayThread.subject);
   console.log('   Thread ID:', erbayThread.id);
   console.log('   From:', erbayThread.from);
@@ -78,11 +78,11 @@ async function processErbayEmail() {
   const message = threadDetails.messages?.[0];
   
   if (!message) {
-    console.error('No messages in thread');
+    logger.error('No messages in thread');
     return;
   }
   
-  console.log('\n📧 Message details:');
+  logger.info('\n📧 Message details:');
   console.log('   Message ID:', message.id);
   console.log('   Attachments:', message.attachments?.length || 0);
   
@@ -90,7 +90,7 @@ async function processErbayEmail() {
   if (message.attachments?.length > 0) {
     for (const attachment of message.attachments) {
       if (attachment.content_type === 'application/pdf' || attachment.filename?.endsWith('.pdf')) {
-        console.log(`\n📄 Processing PDF: ${attachment.filename}`);
+        logger.info(`\n📄 Processing PDF: ${attachment.filename}`);
         console.log('   Attachment ID:', attachment.id);
         console.log('   Size:', attachment.size, 'bytes');
         
@@ -113,14 +113,14 @@ async function processErbayEmail() {
         console.log('   ✅ Downloaded:', buffer.length, 'bytes');
         
         // Extract invoice data
-        console.log('\n🤖 Extracting invoice data with AI...');
+        logger.info('\n🤖 Extracting invoice data with AI...');
         const extractedData = await extractInvoiceData({
           filename: attachment.filename,
           mimetype: 'application/pdf',
           buffer: buffer
         });
         
-        console.log('\n📊 Extracted Data:');
+        logger.info('\n📊 Extracted Data:');
         console.log('   Vendor:', extractedData.vendor);
         console.log('   Invoice #:', extractedData.invoice_number);
         console.log('   Date:', extractedData.date);
@@ -159,10 +159,10 @@ async function processErbayEmail() {
           if (updateError) {
             console.error('❌ Update failed:', updateError);
           } else {
-            console.log('✅ Successfully updated email record!');
+            logger.info('✅ Successfully updated email record!');
           }
         } else {
-          console.log('\n📝 Creating new email record...');
+          logger.info('\n📝 Creating new email record...');
           
           // Get client ID
           const { data: client } = await supabase
@@ -195,7 +195,7 @@ async function processErbayEmail() {
           if (insertError) {
             console.error('❌ Insert failed:', insertError);
           } else {
-            console.log('✅ Successfully created email record!');
+            logger.info('✅ Successfully created email record!');
             console.log('   ID:', newEmail.id);
           }
         }
@@ -204,7 +204,7 @@ async function processErbayEmail() {
       }
     }
   } else {
-    console.log('❌ No attachments found in the email');
+    logger.info('❌ No attachments found in the email');
   }
 }
 

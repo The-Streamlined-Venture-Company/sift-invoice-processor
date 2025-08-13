@@ -6,7 +6,7 @@ dotenv.config();
 const supabaseUrl = 'https://aezscqqitpruxopmzepb.supabase.co';
 const supabaseServiceKey = process.env.SUPABASE_SERVICE_KEY;
 
-console.log('Connecting to Supabase...');
+logger.info('Connecting to Supabase...');
 const supabase = createClient(supabaseUrl, supabaseServiceKey, {
   db: { schema: 'public' },
   auth: { persistSession: false }
@@ -21,21 +21,21 @@ async function initDatabase() {
       .limit(1);
     
     if (!testError) {
-      console.log('✅ Tables already exist!');
+      logger.info('✅ Tables already exist!');
       return;
     }
     
-    console.log('Tables not found. Please create them manually in Supabase Dashboard:');
-    console.log('\n1. Go to: https://supabase.com/dashboard/project/aezscqqitpruxopmzepb/editor');
+    logger.info('Tables not found. Please create them manually in Supabase Dashboard:');
+    logger.info('\n1. Go to: https://supabase.com/dashboard/project/aezscqqitpruxopmzepb/editor');
     console.log('2. Click "New Query"');
-    console.log('3. Copy and paste the SQL from: /tmp/create_tables.sql');
+    logger.info('3. Copy and paste the SQL from: /tmp/create_tables.sql');
     console.log('4. Click "Run"\n');
     
-    console.log('Or use the Supabase CLI:');
-    console.log('supabase db push --file /tmp/create_tables.sql --linked');
+    logger.info('Or use the Supabase CLI:');
+    logger.info('supabase db push --file /tmp/create_tables.sql --linked');
     
   } catch (error) {
-    console.error('Error:', error);
+    logger.error('Error:', error);
   }
 }
 

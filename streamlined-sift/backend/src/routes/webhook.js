@@ -35,7 +35,7 @@ router.post('/agentmail',
         message: 'Email received and queued for processing'
       });
     } catch (error) {
-      console.error('Webhook processing error:', error);
+      logger.error('Webhook processing error:', error);
       res.status(500).json({ 
         success: false, 
         error: 'Failed to process email' 

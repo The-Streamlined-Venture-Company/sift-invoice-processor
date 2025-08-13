@@ -27,7 +27,7 @@ class LoggingService {
       // Console logging
       if (this.config.enableConsoleLog) {
         const emoji = this.getEventEmoji(eventType);
-        console.log(`${emoji} [${eventType}] ${description}`);
+        logger.info(`${emoji} [${eventType}] ${description}`);
         if (data && Object.keys(data).length > 0) {
           console.log('   Data:', JSON.stringify(data, null, 2));
         }
@@ -47,11 +47,11 @@ class LoggingService {
           .insert(logEvent);
 
         if (error) {
-          console.error('Failed to save log to database:', error);
+          logger.error('Failed to save log to database:', error);
         }
       }
     } catch (error) {
-      console.error('Error in logging service:', error);
+      logger.error('Error in logging service:', error);
     }
   }
 
@@ -101,7 +101,7 @@ class LoggingService {
    */
   static warn(message: string, data?: any): void {
     if (this.config.enableConsoleLog) {
-      console.warn(`⚠️ [WARN] ${message}`, data || '');
+      logger.warn(`⚠️ [WARN] ${message}`, data || '');
     }
   }
 

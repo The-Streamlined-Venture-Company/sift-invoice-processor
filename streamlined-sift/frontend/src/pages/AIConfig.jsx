@@ -34,7 +34,7 @@ function AIConfig() {
         setConfig(data)
       }
     } catch (error) {
-      console.error('Error fetching AI config:', error)
+      logger.error('Error fetching AI config:', error)
     }
   }
 
@@ -60,7 +60,7 @@ function AIConfig() {
       
       setTimeout(() => setMessage(null), 3000)
     } catch (error) {
-      console.error('Error saving AI config:', error)
+      logger.error('Error saving AI config:', error)
       setMessage({ type: 'error', text: 'Failed to save configuration' })
     } finally {
       setSaving(false)

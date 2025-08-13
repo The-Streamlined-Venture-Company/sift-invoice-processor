@@ -26,7 +26,7 @@ router.post('/login', async (req, res) => {
       client: clientData
     });
   } catch (error) {
-    console.error('Login error:', error);
+    logger.error('Login error:', error);
     res.status(401).json({ error: 'Invalid credentials' });
   }
 });
@@ -76,7 +76,7 @@ router.post('/register', async (req, res) => {
       message: 'Registration successful. Please check your email to verify your account.'
     });
   } catch (error) {
-    console.error('Registration error:', error);
+    logger.error('Registration error:', error);
     res.status(400).json({ error: error.message || 'Registration failed' });
   }
 });
@@ -89,7 +89,7 @@ router.post('/logout', async (req, res) => {
 
     res.json({ message: 'Logged out successfully' });
   } catch (error) {
-    console.error('Logout error:', error);
+    logger.error('Logout error:', error);
     res.status(500).json({ error: 'Logout failed' });
   }
 });
@@ -119,7 +119,7 @@ router.get('/session', async (req, res) => {
       client: clientData
     });
   } catch (error) {
-    console.error('Session error:', error);
+    logger.error('Session error:', error);
     res.status(401).json({ error: 'Invalid session' });
   }
 });

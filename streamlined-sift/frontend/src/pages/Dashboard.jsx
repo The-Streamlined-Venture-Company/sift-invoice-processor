@@ -49,7 +49,7 @@ function Dashboard() {
       if (error) throw error
       setClient(clientData)
     } catch (error) {
-      console.error('Error fetching client:', error)
+      logger.error('Error fetching client:', error)
     }
   }
 
@@ -70,7 +70,7 @@ function Dashboard() {
       calculateStats(data)
       setLoading(false)
     } catch (error) {
-      console.error('Error fetching emails:', error)
+      logger.error('Error fetching emails:', error)
       setLoading(false)
     }
   }

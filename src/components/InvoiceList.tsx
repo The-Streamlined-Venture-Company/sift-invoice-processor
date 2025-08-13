@@ -125,7 +125,7 @@ export default function InvoiceList(): JSX.Element {
   };
 
   const handleExport = (format: string): void => {
-    console.log(`Exporting ${filteredInvoices.length} invoices as ${format}`);
+    logger.info(`Exporting ${filteredInvoices.length} invoices as ${format}`);
     setShowExportDropdown(false);
     // TODO: Implement actual export functionality
     alert(`Export to ${format} functionality coming soon!`);
@@ -179,7 +179,7 @@ export default function InvoiceList(): JSX.Element {
         setInvoices(data.invoices);
       }
     } catch (error) {
-      console.error('Error fetching invoices:', error);
+      logger.error('Error fetching invoices:', error);
     } finally {
       setLoading(false);
     }
@@ -192,7 +192,7 @@ export default function InvoiceList(): JSX.Element {
         setStats(data.stats);
       }
     } catch (error) {
-      console.error('Error fetching stats:', error);
+      logger.error('Error fetching stats:', error);
     }
   };
 

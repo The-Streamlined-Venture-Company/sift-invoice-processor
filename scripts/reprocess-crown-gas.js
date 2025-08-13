@@ -16,7 +16,7 @@ const supabase = createClient(
 );
 
 async function reprocessCrownGas() {
-  console.log('🔄 Reprocessing Crown Gas email with all 4 invoices...\n');
+  logger.info('🔄 Reprocessing Crown Gas email with all 4 invoices...\n');
   
   try {
     // Get the most recent Crown Gas thread
@@ -32,7 +32,7 @@ async function reprocessCrownGas() {
     );
     
     if (!crownGasThread) {
-      console.log('❌ No Crown Gas email found');
+      logger.info('❌ No Crown Gas email found');
       return;
     }
     
@@ -58,23 +58,23 @@ async function reprocessCrownGas() {
       att.filename.toLowerCase().includes('invoice')
     );
     
-    console.log(`\n📎 Found ${pdfInvoices.length} PDF invoices to process:`);
+    logger.info(`\n📎 Found ${pdfInvoices.length} PDF invoices to process:`);
     pdfInvoices.forEach((pdf, i) => {
-      console.log(`   ${i+1}. ${pdf.filename}`);
+      logger.info(`   ${i+1}. ${pdf.filename}`);
     });
     
     if (pdfInvoices.length === 0) {
-      console.log('❌ No PDF invoices found');
+      logger.info('❌ No PDF invoices found');
       return;
     }
     
     // Fetch all PDF attachments
-    console.log('\n📥 Fetching PDF attachments...');
+    logger.info('\n📥 Fetching PDF attachments...');
     const pdfAttachments = [];
     
     for (const pdf of pdfInvoices) {
       try {
-        console.log(`   Fetching ${pdf.filename}...`);
+        logger.info(`   Fetching ${pdf.filename}...`);
         const attachmentResponse = await axios.get(
           `https://api.agentmail.to/v0/inboxes/${INBOX_ID}/threads/${crownGasThread.thread_id}/attachments/${pdf.attachment_id || pdf.id}`,
           {
@@ -91,19 +91,19 @@ async function reprocessCrownGas() {
           mimetype: 'application/pdf'
         });
         
-        console.log(`   ✅ Fetched (${attachmentResponse.data.byteLength} bytes)`);
+        logger.info(`   ✅ Fetched (${attachmentResponse.data.byteLength} bytes)`);
       } catch (error) {
         console.error(`   ❌ Failed to fetch ${pdf.filename}:`, error.message);
       }
     }
     
     if (pdfAttachments.length === 0) {
-      console.log('❌ Could not fetch any PDFs');
+      logger.info('❌ Could not fetch any PDFs');
       return;
     }
     
     // Process with Anthropic
-    console.log(`\n🤖 Processing ${pdfAttachments.length} PDFs with Anthropic...`);
+    logger.info(`\n🤖 Processing ${pdfAttachments.length} PDFs with Anthropic...`);
     
     const result = await extractInvoiceFromMultiplePDFs(pdfAttachments, {
       model: 'claude-3-5-sonnet-20241022',
@@ -118,30 +118,30 @@ async function reprocessCrownGas() {
       .single();
     
     if (!client) {
-      console.log('❌ No client found in database');
+      logger.info('❌ No client found in database');
       return;
     }
     
     // Handle multiple invoices
     if (result.multiple_invoices) {
-      console.log(`\n✅ Successfully extracted ${result.invoice_count} invoices!`);
+      logger.info(`\n✅ Successfully extracted ${result.invoice_count} invoices!`);
       
       // Calculate total cost for this batch
       const totalCost = result.usage?.cost_usd || 0;
       const costPerInvoice = totalCost / result.invoice_count;
       
-      console.log(`\n💰 Extraction Cost: $${totalCost.toFixed(4)} total ($${costPerInvoice.toFixed(4)} per invoice)`);
+      logger.info(`\n💰 Extraction Cost: $${totalCost.toFixed(4)} total ($${costPerInvoice.toFixed(4)} per invoice)`);
       
       for (const invoice of result.invoices) {
-        console.log(`\n📄 Processing: ${invoice.filename}`);
-        console.log(`   Vendor: ${invoice.data.vendor}`);
-        console.log(`   Invoice #: ${invoice.data.invoice_number}`);
-        console.log(`   Amount: ${invoice.data.currency} ${invoice.data.total}`);
-        console.log(`   Project: ${invoice.data.project || 'Not specified'}`);
-        console.log(`   Account #: ${invoice.data.account_number || 'Not specified'}`);
-        console.log(`   Confidence: ${invoice.confidence}%`);
+        logger.info(`\n📄 Processing: ${invoice.filename}`);
+        logger.info(`   Vendor: ${invoice.data.vendor}`);
+        logger.info(`   Invoice #: ${invoice.data.invoice_number}`);
+        logger.info(`   Amount: ${invoice.data.currency} ${invoice.data.total}`);
+        logger.info(`   Project: ${invoice.data.project || 'Not specified'}`);
+        logger.info(`   Account #: ${invoice.data.account_number || 'Not specified'}`);
+        logger.info(`   Confidence: ${invoice.confidence}%`);
         if (invoice.confidence_explanation) {
-          console.log(`   Explanation: ${invoice.confidence_explanation}`);
+          logger.info(`   Explanation: ${invoice.confidence_explanation}`);
         }
         
         // Insert into database (only use fields that exist in schema)
@@ -164,18 +164,18 @@ async function reprocessCrownGas() {
         if (error) {
           console.error(`   ❌ Failed to save to database:`, error.message);
         } else {
-          console.log(`   ✅ Saved to database (ID: ${newEmail.id})`);
+          logger.info(`   ✅ Saved to database (ID: ${newEmail.id})`);
         }
       }
       
-      console.log('\n🎉 All invoices processed successfully!');
+      logger.info('\n🎉 All invoices processed successfully!');
       
     } else if (result.data) {
       // Single invoice fallback
-      console.log('\n✅ Extracted single invoice');
-      console.log(`   Vendor: ${result.data.vendor}`);
-      console.log(`   Invoice #: ${result.data.invoice_number}`);
-      console.log(`   Amount: ${result.data.total}`);
+      logger.info('\n✅ Extracted single invoice');
+      logger.info(`   Vendor: ${result.data.vendor}`);
+      logger.info(`   Invoice #: ${result.data.invoice_number}`);
+      logger.info(`   Amount: ${result.data.total}`);
       
       const { data: newEmail, error } = await supabase
         .from('processed_emails')
@@ -195,7 +195,7 @@ async function reprocessCrownGas() {
       if (error) {
         console.error('❌ Failed to save to database:', error.message);
       } else {
-        console.log(`✅ Saved to database (ID: ${newEmail.id})`);
+        logger.info(`✅ Saved to database (ID: ${newEmail.id})`);
       }
     }
     
@@ -206,7 +206,7 @@ async function reprocessCrownGas() {
 
 // Delete existing Crown Gas invoices first
 async function deleteExistingCrownGas() {
-  console.log('🗑️  Deleting existing Crown Gas invoices...');
+  logger.info('🗑️  Deleting existing Crown Gas invoices...');
   
   const { data, error } = await supabase
     .from('processed_emails')
@@ -215,9 +215,9 @@ async function deleteExistingCrownGas() {
     .select();
     
   if (error) {
-    console.error('Error deleting:', error);
+    logger.error('Error deleting:', error);
   } else {
-    console.log(`   Deleted ${data?.length || 0} existing records\n`);
+    logger.info(`   Deleted ${data?.length || 0} existing records\n`);
   }
 }
 

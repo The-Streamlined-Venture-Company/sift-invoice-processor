@@ -8,12 +8,12 @@ dotenv.config();
 const supabaseUrl = process.env.SUPABASE_URL;
 const supabaseServiceKey = process.env.SUPABASE_SERVICE_KEY;
 
-console.log('🚀 Initializing Sift Database Tables');
+logger.info('🚀 Initializing Sift Database Tables');
 console.log('📍 URL:', supabaseUrl);
 console.log('🔑 Service Key:', supabaseServiceKey ? 'Present' : 'Missing');
 
 if (!supabaseServiceKey) {
-  console.error('❌ SUPABASE_SERVICE_KEY is missing from .env file');
+  logger.error('❌ SUPABASE_SERVICE_KEY is missing from .env file');
   process.exit(1);
 }
 
@@ -26,7 +26,7 @@ const supabase = createClient(supabaseUrl, supabaseServiceKey, {
 
 async function createTables() {
   try {
-    console.log('\n📋 Creating tables with exact specifications...');
+    logger.info('\n📋 Creating tables with exact specifications...');
     
     // Define the SQL statements individually for better error handling
     const statements = [
@@ -81,7 +81,7 @@ async function createTables() {
       const statement = statements[i];
       const preview = statement.replace(/\s+/g, ' ').substring(0, 60) + '...';
       
-      console.log(`\n[${i + 1}/${statements.length}] Executing: ${preview}`);
+      logger.info(`\n[${i + 1}/${statements.length}] Executing: ${preview}`);
       
       try {
         const { data, error } = await supabase.rpc('exec_sql', { 
@@ -103,7 +103,7 @@ async function createTables() {
             });
             
             if (!response.ok) {
-              console.log(`⚠️  Alternative approach failed, trying direct SQL execution...`);
+              logger.info(`⚠️  Alternative approach failed, trying direct SQL execution...`);
               // This is expected - we'll use Supabase CLI or migrations instead
             }
           } else {
@@ -111,20 +111,20 @@ async function createTables() {
           }
         }
         
-        console.log('✅ Success');
+        logger.info('✅ Success');
         successCount++;
       } catch (error) {
-        console.log(`❌ Error: ${error.message}`);
+        logger.info(`❌ Error: ${error.message}`);
         errorCount++;
       }
     }
     
-    console.log(`\n📊 Execution Summary:`);
-    console.log(`✅ Successful: ${successCount}`);
-    console.log(`❌ Errors: ${errorCount}`);
+    logger.info(`\n📊 Execution Summary:`);
+    logger.info(`✅ Successful: ${successCount}`);
+    logger.info(`❌ Errors: ${errorCount}`);
     
     // Test table access
-    console.log('\n🔍 Testing table accessibility...');
+    logger.info('\n🔍 Testing table accessibility...');
     
     const tests = [
       { name: 'clients', table: 'clients' },
@@ -139,27 +139,27 @@ async function createTables() {
           .limit(1);
           
         if (error) {
-          console.log(`❌ ${test.name} table: ${error.message}`);
+          logger.info(`❌ ${test.name} table: ${error.message}`);
         } else {
-          console.log(`✅ ${test.name} table exists and is accessible`);
+          logger.info(`✅ ${test.name} table exists and is accessible`);
           if (test.name === 'clients' && data && data.length > 0) {
-            console.log(`   📧 Test client found: ${data[0].email}`);
+            logger.info(`   📧 Test client found: ${data[0].email}`);
           }
         }
       } catch (e) {
-        console.log(`❌ ${test.name} table test failed: ${e.message}`);
+        logger.info(`❌ ${test.name} table test failed: ${e.message}`);
       }
     }
     
   } catch (error) {
-    console.error('❌ Script error:', error);
+    logger.error('❌ Script error:', error);
   }
 }
 
 // Alternative approach using Supabase CLI if available
 async function createTablesViaCLI() {
   try {
-    console.log('\n🛠️  Attempting to use Supabase CLI for table creation...');
+    logger.info('\n🛠️  Attempting to use Supabase CLI for table creation...');
     
     const { execSync } = await import('child_process');
     
@@ -172,14 +172,14 @@ async function createTablesViaCLI() {
     const command = `supabase db reset --db-url "${supabaseUrl}" --file "${sqlFile}"`;
     execSync(command, { stdio: 'inherit' });
     
-    console.log('✅ Tables created successfully via Supabase CLI');
+    logger.info('✅ Tables created successfully via Supabase CLI');
     
   } catch (error) {
-    console.log('⚠️  Supabase CLI not available, using direct approach...');
+    logger.info('⚠️  Supabase CLI not available, using direct approach...');
     await createTables();
   }
 }
 
 // Main execution
-console.log('Starting database initialization...');
+logger.info('Starting database initialization...');
 createTablesViaCLI();

@@ -45,7 +45,7 @@ export async function processIncomingEmail(
     
     return emailRecord;
   } catch (error) {
-    console.error('Error processing incoming email:', error);
+    logger.error('Error processing incoming email:', error);
     throw error;
   }
 }
@@ -97,7 +97,7 @@ async function createEmailRecord(emailData: EmailData, client: Client): Promise<
     .single();
   
   if (existingBySubject) {
-    console.log(`⚠️ Email already processed: ${emailData.subject}`);
+    logger.info(`⚠️ Email already processed: ${emailData.subject}`);
     return existingBySubject as ProcessedEmail;
   }
   
@@ -234,7 +234,7 @@ function isZipAttachment(attachment: EmailAttachment): boolean {
  * Extract files from ZIP attachment
  */
 async function extractFromZip(zipAttachment: EmailAttachment): Promise<EmailAttachment[]> {
-  console.log(`📦 Extracting ZIP: ${zipAttachment.filename}`);
+  logger.info(`📦 Extracting ZIP: ${zipAttachment.filename}`);
   
   try {
     const zipInfo = getZipInfo(zipAttachment.buffer);
@@ -257,7 +257,7 @@ async function extractFromZip(zipAttachment: EmailAttachment): Promise<EmailAtta
       fromZip: zipAttachment.filename
     }));
   } catch (error) {
-    console.error(`Failed to extract ZIP ${zipAttachment.filename}:`, error);
+    logger.error(`Failed to extract ZIP ${zipAttachment.filename}:`, error);
     return [];
   }
 }
@@ -266,7 +266,7 @@ async function extractFromZip(zipAttachment: EmailAttachment): Promise<EmailAtta
  * Handle case when no PDFs are found
  */
 async function handleNoPDFs(emailId: string, emailData: EmailData): Promise<void> {
-  console.warn('⚠️ No PDFs found in email');
+  logger.warn('⚠️ No PDFs found in email');
   
   const invoiceKeywords = ['invoice', 'bill', 'payment', 'certificate', 'statement'];
   const hasInvoiceKeyword = invoiceKeywords.some(keyword => 
@@ -323,7 +323,7 @@ async function processPDFsWithOCR(
   aiConfig: AIConfig,
   client: Client
 ): Promise<ExtractedData> {
-  console.log(`🎯 Processing ${pdfAttachments.length} PDFs with Sift AI`);
+  logger.info(`🎯 Processing ${pdfAttachments.length} PDFs with Sift AI`);
   
   let totalUsage: ProcessingUsage = {
     ocrPages: 0,
@@ -538,7 +538,7 @@ async function processMultipleInvoiceRecords(
   client: Client,
   aiConfig: AIConfig
 ): Promise<void> {
-  console.log(`📄 Processing ${extractedData.invoice_count} invoices from the same email`);
+  logger.info(`📄 Processing ${extractedData.invoice_count} invoices from the same email`);
   
   await logProcessingEvent(
     emailId,
@@ -596,7 +596,7 @@ async function createSeparateInvoiceRecord(
     .single();
   
   if (existingEmail) {
-    console.log(`⚠️ Skipping duplicate: ${subjectWithFile}`);
+    logger.info(`⚠️ Skipping duplicate: ${subjectWithFile}`);
     return;
   }
   
@@ -759,7 +759,7 @@ async function handleProcessingError(
   emailData: EmailData,
   error: Error
 ): Promise<void> {
-  console.error('Error in async email processing:', error);
+  logger.error('Error in async email processing:', error);
   
   const errorDetails = {
     error: error.message,
@@ -812,7 +812,7 @@ export async function reprocessEmail(
 
     return { success: true, message: 'Reprocessing initiated' };
   } catch (error: any) {
-    console.error('Error reprocessing email:', error);
+    logger.error('Error reprocessing email:', error);
     throw error;
   }
 }

@@ -15,8 +15,8 @@ router.post('/agentmail',
   upload.any(),
   async (req, res) => {
     try {
-      console.log('📧 AgentMail webhook received');
-      console.log('Body:', JSON.stringify(req.body).substring(0, 200));
+      logger.info('📧 AgentMail webhook received');
+      logger.debug('Body:', { body: JSON.stringify(req.body).substring(0, 200) });
       
       // Handle AgentMail webhook format
       const event = req.body.event;
@@ -44,8 +44,8 @@ router.post('/agentmail',
       if (allowedSenders.length > 0) {
         const senderNormalized = senderEmail.toLowerCase();
         if (!allowedSenders.includes(senderNormalized)) {
-          console.log(`🚫 Rejected email from unauthorized sender: ${data.from?.[0]?.email || data.from}`);
-          console.log(`   Allowed senders: ${allowedSenders.join(', ')}`);
+          logger.info(`🚫 Rejected email from unauthorized sender: ${data.from?.[0]?.email || data.from}`);
+          logger.info(`   Allowed senders: ${allowedSenders.join(', ')}`);
           return res.json({ 
             success: true, 
             message: 'Email rejected - sender not authorized',
@@ -53,7 +53,7 @@ router.post('/agentmail',
             reason: 'sender_not_allowed'
           });
         }
-        console.log(`✅ Email from authorized sender: ${senderEmail}`);
+        logger.info(`✅ Email from authorized sender: ${senderEmail}`);
       }
       
       // Extract inbox from the message - keep the full email address
@@ -80,9 +80,9 @@ router.post('/agentmail',
         }
         
         if (existingEmail && existingEmail.length > 0) {
-          console.log(`⚠️ Duplicate webhook detected for message ID: ${messageId}`);
-          console.log(`   Subject: ${data.subject}`);
-          console.log(`   Already processed with ID: ${existingEmail[0].id}`);
+          logger.info(`⚠️ Duplicate webhook detected for message ID: ${messageId}`);
+          logger.info(`   Subject: ${data.subject}`);
+          logger.info(`   Already processed with ID: ${existingEmail[0].id}`);
           return res.json({ 
             success: true, 
             message: 'Email already processed',
@@ -105,7 +105,7 @@ router.post('/agentmail',
         .single();
       
       if (clientError || !client) {
-        console.error(`❌ Client not found for inbox: ${agentmailInbox}`);
+        logger.error(`❌ Client not found for inbox: ${agentmailInbox}`);
         return res.status(400).json({ 
           success: false, 
           message: 'Client not found for this inbox',
@@ -147,10 +147,10 @@ router.post('/agentmail',
         }
       );
       
-      console.log(`✅ Email record created with ID: ${emailRecord.id}`);
+      logger.info(`✅ Email record created with ID: ${emailRecord.id}`);
       
       // Process the message with attachment fetching
-      console.log(`📎 Fetching attachments for thread: ${data.thread_id || data.id}`);
+      logger.info(`📎 Fetching attachments for thread: ${data.thread_id || data.id}`);
       console.log(`   Attachments in webhook:`, data.attachments?.length || 0);
       
       let emailData;
@@ -161,7 +161,7 @@ router.post('/agentmail',
         console.error('   Full error:', attachmentError);
         
         // Still try to process the email without attachments
-        console.log('⚠️ Attempting to process email without attachments...');
+        logger.info('⚠️ Attempting to process email without attachments...');
         emailData = {
           from: data.from?.[0]?.email || data.from || 'unknown@email.com',
           to: data.to?.[0]?.email || data.to || agentmailInbox,
@@ -178,25 +178,25 @@ router.post('/agentmail',
         emailData.body = `[ATTACHMENT FETCH ERROR: ${attachmentError.message}]\n\n${emailData.body}`;
       }
       
-      console.log(`📊 Email data prepared:`);
-      console.log(`   Subject: ${emailData.subject}`);
-      console.log(`   Attachments fetched: ${emailData.attachments?.length || 0}`);
-      console.log(`   PDF count: ${emailData.attachments?.filter(a => a.mimetype === 'application/pdf').length || 0}`);
+      logger.info(`📊 Email data prepared:`);
+      logger.info(`   Subject: ${emailData.subject}`);
+      logger.info(`   Attachments fetched: ${emailData.attachments?.length || 0}`);
+      logger.info(`   PDF count: ${emailData.attachments?.filter(a => a.mimetype === 'application/pdf').length || 0}`);
       
       if (emailData.attachments?.length > 0) {
         emailData.attachments.forEach((att, i) => {
-          console.log(`   ${i+1}. ${att.filename} (${att.mimetype}, ${att.buffer?.length || 0} bytes)`);
+          logger.info(`   ${i+1}. ${att.filename} (${att.mimetype}, ${att.buffer?.length || 0} bytes)`);
         });
       }
       
-      console.log(`Processing email for inbox: ${agentmailInbox}`);
+      logger.info(`Processing email for inbox: ${agentmailInbox}`);
       
       // Pass the existing email record ID to avoid duplicate creation
       const result = await processIncomingEmail(emailData, agentmailInbox, emailRecord.id);
       
       // Verify the email was actually saved
       if (!result || !result.id) {
-        console.error('⚠️ Email processing returned no ID - likely failed silently');
+        logger.error('⚠️ Email processing returned no ID - likely failed silently');
         // Update the record to failed status
         await supabase
           .from('processed_emails')
@@ -219,7 +219,7 @@ router.post('/agentmail',
         message: 'Email received and queued for processing'
       });
     } catch (error) {
-      console.error('Webhook processing error:', error);
+      logger.error('Webhook processing error:', error);
       console.error('Full error stack:', error.stack);
       
       // Return 500 status so the monitor knows it failed
@@ -237,7 +237,7 @@ router.post('/test-email',
   upload.any(),
   async (req, res) => {
     try {
-      console.log('📧 Test email received');
+      logger.info('📧 Test email received');
       
       // Handle both webhook format and direct format
       const emailData = req.body.data ? {
@@ -272,7 +272,7 @@ router.post('/test-email',
         message: 'Test email processed successfully'
       });
     } catch (error) {
-      console.error('Test email processing error:', error);
+      logger.error('Test email processing error:', error);
       res.status(500).json({ 
         success: false, 
         error: error.message 
@@ -286,7 +286,7 @@ router.post('/agentmail/test',
   upload.any(),
   async (req, res) => {
     try {
-      console.log('📧 AgentMail test webhook received');
+      logger.info('📧 AgentMail test webhook received');
       
       // Handle AgentMail webhook format
       const event = req.body.event;
@@ -317,9 +317,9 @@ router.post('/agentmail/test',
         ? toEmail 
         : 'siftmail@agentmail.to';
       
-      console.log(`Processing test email for inbox: ${agentmailInbox}`);
-      console.log(`Subject: ${emailData.subject}`);
-      console.log(`Attachments: ${emailData.attachments.length}`);
+      logger.info(`Processing test email for inbox: ${agentmailInbox}`);
+      logger.info(`Subject: ${emailData.subject}`);
+      logger.info(`Attachments: ${emailData.attachments.length}`);
       
       const result = await processIncomingEmail(emailData, agentmailInbox);
       
@@ -329,7 +329,7 @@ router.post('/agentmail/test',
         message: 'Test email processed successfully'
       });
     } catch (error) {
-      console.error('Test webhook processing error:', error);
+      logger.error('Test webhook processing error:', error);
       res.status(500).json({ 
         success: false, 
         error: error.message 
@@ -350,7 +350,7 @@ router.post('/reprocess', async (req, res) => {
       });
     }
     
-    console.log(`🔄 Manual reprocess requested for email: ${emailId}`);
+    logger.info(`🔄 Manual reprocess requested for email: ${emailId}`);
     
     // Get the email from database
     const { data: email, error } = await supabase
@@ -401,9 +401,9 @@ router.post('/reprocess', async (req, res) => {
           },
           client
         );
-        console.log(`✅ Reprocessing complete for: ${emailId}`);
+        logger.info(`✅ Reprocessing complete for: ${emailId}`);
       } catch (err) {
-        console.error(`❌ Reprocessing failed for ${emailId}:`, err);
+        logger.error(`❌ Reprocessing failed for ${emailId}:`, err);
       }
     }, 100);
     
@@ -414,7 +414,7 @@ router.post('/reprocess', async (req, res) => {
     });
     
   } catch (error) {
-    console.error('Error in reprocess endpoint:', error);
+    logger.error('Error in reprocess endpoint:', error);
     res.status(500).json({ 
       success: false, 
       message: error.message 

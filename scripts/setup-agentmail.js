@@ -8,15 +8,15 @@ const AGENTMAIL_WEBHOOK_SECRET = process.env.AGENTMAIL_WEBHOOK_SECRET;
 
 async function setupAgentMailWebhook() {
   try {
-    console.log('🔧 Setting up AgentMail webhook...');
+    logger.info('🔧 Setting up AgentMail webhook...');
     
     // For development, use ngrok or similar to expose local webhook
     const webhookUrl = process.env.NODE_ENV === 'production' 
       ? 'https://sift.is/webhook/agentmail'
       : 'http://localhost:3001/webhook/agentmail';
     
-    console.log(`📍 Webhook URL: ${webhookUrl}`);
-    console.log(`📧 Inbox: sift@agentmail.to`);
+    logger.info(`📍 Webhook URL: ${webhookUrl}`);
+    logger.info(`📧 Inbox: sift@agentmail.to`);
     
     // AgentMail webhook configuration would go here
     // Since we don't have the exact AgentMail API docs, this is a placeholder
@@ -36,20 +36,20 @@ async function setupAgentMailWebhook() {
     
     if (response.ok) {
       const data = await response.json();
-      console.log('✅ Webhook configured successfully!');
+      logger.info('✅ Webhook configured successfully!');
       console.log('Webhook ID:', data.id);
     } else {
       console.error('❌ Failed to configure webhook:', await response.text());
     }
     
   } catch (error) {
-    console.error('❌ Error setting up AgentMail:', error);
+    logger.error('❌ Error setting up AgentMail:', error);
   }
 }
 
 // For local testing, you can use this to test the webhook endpoint
 async function testWebhook() {
-  console.log('\n🧪 Testing local webhook endpoint...');
+  logger.info('\n🧪 Testing local webhook endpoint...');
   
   const testPayload = {
     from: 'test@example.com',
@@ -73,13 +73,13 @@ async function testWebhook() {
     });
     
     if (response.ok) {
-      console.log('✅ Webhook test successful!');
+      logger.info('✅ Webhook test successful!');
       console.log('Response:', await response.json());
     } else {
       console.error('❌ Webhook test failed:', await response.text());
     }
   } catch (error) {
-    console.error('❌ Error testing webhook:', error);
+    logger.error('❌ Error testing webhook:', error);
   }
 }
 

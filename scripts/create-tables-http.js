@@ -6,18 +6,18 @@ dotenv.config();
 const supabaseUrl = process.env.SUPABASE_URL;
 const supabaseServiceKey = process.env.SUPABASE_SERVICE_KEY;
 
-console.log('🚀 Creating Sift Database Tables via HTTP API');
+logger.info('🚀 Creating Sift Database Tables via HTTP API');
 console.log('📍 URL:', supabaseUrl);
 console.log('🔑 Service Key:', supabaseServiceKey ? 'Present' : 'Missing');
 
 if (!supabaseServiceKey) {
-  console.error('❌ SUPABASE_SERVICE_KEY is missing from .env file');
+  logger.error('❌ SUPABASE_SERVICE_KEY is missing from .env file');
   process.exit(1);
 }
 
 async function executeSQL(query, description) {
-  console.log(`\n🔄 ${description}...`);
-  console.log(`📝 SQL: ${query.substring(0, 100).replace(/\s+/g, ' ')}...`);
+  logger.info(`\n🔄 ${description}...`);
+  logger.info(`📝 SQL: ${query.substring(0, 100).replace(/\s+/g, ' ')}...`);
   
   try {
     const response = await fetch(`${supabaseUrl}/rest/v1/rpc/sql`, {
@@ -46,20 +46,20 @@ async function executeSQL(query, description) {
       });
       
       if (!altResponse.ok) {
-        console.log(`⚠️  HTTP ${response.status}: ${responseText}`);
-        console.log(`⚠️  Alternative HTTP ${altResponse.status}: ${await altResponse.text()}`);
+        logger.info(`⚠️  HTTP ${response.status}: ${responseText}`);
+        logger.info(`⚠️  Alternative HTTP ${altResponse.status}: ${await altResponse.text()}`);
         return false;
       } else {
-        console.log('✅ Success via alternative endpoint');
+        logger.info('✅ Success via alternative endpoint');
         return true;
       }
     }
     
-    console.log('✅ Success');
+    logger.info('✅ Success');
     return true;
     
   } catch (error) {
-    console.log(`❌ Error: ${error.message}`);
+    logger.info(`❌ Error: ${error.message}`);
     return false;
   }
 }
@@ -147,20 +147,20 @@ async function createTables() {
       }
     }
     
-    console.log(`\n📊 Execution Summary:`);
-    console.log(`✅ Successful: ${successCount}`);
-    console.log(`❌ Errors: ${errorCount}`);
+    logger.info(`\n📊 Execution Summary:`);
+    logger.info(`✅ Successful: ${successCount}`);
+    logger.info(`❌ Errors: ${errorCount}`);
     
     // Now test the tables using regular HTTP requests
     await testTables();
     
   } catch (error) {
-    console.error('❌ Script error:', error);
+    logger.error('❌ Script error:', error);
   }
 }
 
 async function testTables() {
-  console.log('\n🔍 Testing table accessibility...');
+  logger.info('\n🔍 Testing table accessibility...');
   
   const tests = ['clients', 'processed_emails'];
   
@@ -177,17 +177,17 @@ async function testTables() {
       
       if (response.ok) {
         const data = await response.json();
-        console.log(`✅ ${tableName} table exists and is accessible`);
+        logger.info(`✅ ${tableName} table exists and is accessible`);
         
         if (tableName === 'clients' && data && data.length > 0) {
-          console.log(`   📧 Test client found: ${data[0].email}`);
-          console.log(`   📬 AgentMail inbox: ${data[0].agentmail_inbox}`);
+          logger.info(`   📧 Test client found: ${data[0].email}`);
+          logger.info(`   📬 AgentMail inbox: ${data[0].agentmail_inbox}`);
         }
       } else {
-        console.log(`❌ ${tableName} table: HTTP ${response.status}`);
+        logger.info(`❌ ${tableName} table: HTTP ${response.status}`);
       }
     } catch (error) {
-      console.log(`❌ ${tableName} table test failed: ${error.message}`);
+      logger.info(`❌ ${tableName} table test failed: ${error.message}`);
     }
   }
 }

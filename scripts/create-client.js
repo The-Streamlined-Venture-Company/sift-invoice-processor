@@ -28,7 +28,7 @@ async function createDefaultClient() {
     .single();
   
   if (error) {
-    console.error('Error creating client:', error);
+    logger.error('Error creating client:', error);
   } else {
     console.log('✅ Client created with ID:', newClient.id);
   }

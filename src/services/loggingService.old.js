@@ -16,7 +16,7 @@ export const logProcessingEvent = async (emailId, eventType, message, details = 
       });
     
     if (error) {
-      console.error('Failed to log event:', error);
+      logger.error('Failed to log event:', error);
     }
     
     // Also log to console for debugging
@@ -24,7 +24,7 @@ export const logProcessingEvent = async (emailId, eventType, message, details = 
     
     return data;
   } catch (err) {
-    console.error('Error in logging service:', err);
+    logger.error('Error in logging service:', err);
   }
 };
 

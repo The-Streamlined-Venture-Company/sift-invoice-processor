@@ -6,7 +6,7 @@ dotenv.config();
 const supabaseUrl = process.env.SUPABASE_URL;
 const supabaseServiceKey = process.env.SUPABASE_SERVICE_KEY;
 
-console.log('🎯 Final Attempt: Creating Sift Database Tables');
+logger.info('🎯 Final Attempt: Creating Sift Database Tables');
 console.log('📍 Project URL:', supabaseUrl);
 console.log('🔑 Service Key:', supabaseServiceKey ? 'Present' : 'Missing');
 
@@ -18,7 +18,7 @@ const supabase = createClient(supabaseUrl, supabaseServiceKey, {
 });
 
 async function createSQLExecutionFunction() {
-  console.log('\n🔧 Attempting to create SQL execution capability...');
+  logger.info('\n🔧 Attempting to create SQL execution capability...');
   
   // First, let's try to create a simple SQL execution function
   // We'll use Supabase's built-in SQL capabilities
@@ -41,13 +41,13 @@ async function createSQLExecutionFunction() {
       $$;
     `;
     
-    console.log('Attempting to use alternative creation methods...');
+    logger.info('Attempting to use alternative creation methods...');
     
     // Since we can't execute DDL directly through the REST API,
     // let's create the tables step by step using table creation
     
     // Let's try using the REST API to check current tables
-    console.log('🔍 Checking current database structure...');
+    logger.info('🔍 Checking current database structure...');
     
     const response = await fetch(`${supabaseUrl}/rest/v1/`, {
       method: 'GET',
@@ -71,11 +71,11 @@ async function createSQLExecutionFunction() {
 }
 
 async function manualTableCreation() {
-  console.log('\n🛠️  Manual Table Creation Process');
-  console.log('Since automatic SQL execution is not available through the REST API,');
-  console.log('you need to manually execute the following SQL in the Supabase Dashboard:');
-  console.log('\n👉 Go to: https://supabase.com/dashboard/project/aezscqqitpruxopmzepb/sql');
-  console.log('\n📋 Copy and paste this SQL:');
+  logger.info('\n🛠️  Manual Table Creation Process');
+  logger.info('Since automatic SQL execution is not available through the REST API,');
+  logger.info('you need to manually execute the following SQL in the Supabase Dashboard:');
+  logger.info('\n👉 Go to: https://supabase.com/dashboard/project/aezscqqitpruxopmzepb/sql');
+  logger.info('\n📋 Copy and paste this SQL:');
   console.log('\n' + '='.repeat(100));
   
   const sqlScript = `
@@ -169,18 +169,18 @@ ORDER BY table_name, ordinal_position;
   console.log(sqlScript);
   console.log('='.repeat(100));
   
-  console.log('\n📝 After executing the SQL:');
-  console.log('1. The tables will be created with the exact specifications you requested');
+  logger.info('\n📝 After executing the SQL:');
+  logger.info('1. The tables will be created with the exact specifications you requested');
   console.log('2. A test client will be inserted with email "test@example.com" and agentmail_inbox "sift"');
-  console.log('3. All necessary indexes will be created');
-  console.log('4. An exec_sql function will be available for future programmatic SQL execution');
-  console.log('\n✅ Then run this script again to verify the tables were created successfully.');
+  logger.info('3. All necessary indexes will be created');
+  logger.info('4. An exec_sql function will be available for future programmatic SQL execution');
+  logger.info('\n✅ Then run this script again to verify the tables were created successfully.');
   
   await testTablesAfterCreation();
 }
 
 async function testTablesAfterCreation() {
-  console.log('\n🔍 Testing if tables exist (run this after manual SQL execution)...');
+  logger.info('\n🔍 Testing if tables exist (run this after manual SQL execution)...');
   
   const tests = [
     { name: 'clients', expectedColumns: ['id', 'email', 'company_name', 'google_sheet_id', 'agentmail_inbox', 'settings'] },
@@ -196,25 +196,25 @@ async function testTablesAfterCreation() {
       
       if (error) {
         if (error.message.includes('does not exist') || error.message.includes('schema cache')) {
-          console.log(`⚪ ${test.name} table: Not found - execute the SQL above first`);
+          logger.info(`⚪ ${test.name} table: Not found - execute the SQL above first`);
         } else {
-          console.log(`❌ ${test.name} table error: ${error.message}`);
+          logger.info(`❌ ${test.name} table error: ${error.message}`);
         }
       } else {
-        console.log(`✅ ${test.name} table: Exists and accessible`);
+        logger.info(`✅ ${test.name} table: Exists and accessible`);
         
         if (test.name === 'clients' && data && data.length > 0) {
           const client = data[0];
-          console.log(`   📧 Test client email: ${client.email}`);
-          console.log(`   🏢 Company: ${client.company_name}`);
-          console.log(`   📬 AgentMail inbox: ${client.agentmail_inbox}`);
-          console.log(`   ⚙️  Settings: ${JSON.stringify(client.settings)}`);
+          logger.info(`   📧 Test client email: ${client.email}`);
+          logger.info(`   🏢 Company: ${client.company_name}`);
+          logger.info(`   📬 AgentMail inbox: ${client.agentmail_inbox}`);
+          logger.info(`   ⚙️  Settings: ${JSON.stringify(client.settings)}`);
         }
         
-        console.log(`   📊 Current record count: ${data.length}`);
+        logger.info(`   📊 Current record count: ${data.length}`);
       }
     } catch (error) {
-      console.log(`❌ ${test.name} table test failed: ${error.message}`);
+      logger.info(`❌ ${test.name} table test failed: ${error.message}`);
     }
   }
   
@@ -225,27 +225,27 @@ async function testTablesAfterCreation() {
     });
     
     if (error) {
-      console.log('⚪ exec_sql function: Not available yet');
+      logger.info('⚪ exec_sql function: Not available yet');
     } else {
-      console.log('✅ exec_sql function: Available for future use');
+      logger.info('✅ exec_sql function: Available for future use');
     }
   } catch (error) {
-    console.log('⚪ exec_sql function: Will be created after manual SQL execution');
+    logger.info('⚪ exec_sql function: Will be created after manual SQL execution');
   }
 }
 
 async function showFinalInstructions() {
-  console.log('\n🎉 Final Summary:');
-  console.log('================');
-  console.log('1. Copy the SQL above and execute it in the Supabase SQL Editor');
-  console.log('2. This will create:');
-  console.log('   ✓ clients table with all specified columns');
-  console.log('   ✓ processed_emails table with all specified columns');
-  console.log('   ✓ All necessary indexes for performance');
+  logger.info('\n🎉 Final Summary:');
+  logger.info('================');
+  logger.info('1. Copy the SQL above and execute it in the Supabase SQL Editor');
+  logger.info('2. This will create:');
+  logger.info('   ✓ clients table with all specified columns');
+  logger.info('   ✓ processed_emails table with all specified columns');
+  logger.info('   ✓ All necessary indexes for performance');
   console.log('   ✓ Test client with email "test@example.com" and agentmail_inbox "sift"');
-  console.log('   ✓ SQL execution function for future programmatic use');
-  console.log('3. Run this script again to verify successful creation');
-  console.log('\n🔗 Supabase SQL Editor: https://supabase.com/dashboard/project/aezscqqitpruxopmzepb/sql');
+  logger.info('   ✓ SQL execution function for future programmatic use');
+  logger.info('3. Run this script again to verify successful creation');
+  logger.info('\n🔗 Supabase SQL Editor: https://supabase.com/dashboard/project/aezscqqitpruxopmzepb/sql');
 }
 
 // Main execution

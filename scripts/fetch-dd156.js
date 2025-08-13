@@ -9,7 +9,7 @@ dotenv.config();
 const INBOX_ID = 'siftmail@agentmail.to';
 
 async function downloadFromAgentMail() {
-  console.log('Fetching threads from AgentMail...');
+  logger.info('Fetching threads from AgentMail...');
   
   const response = await fetch(`https://api.agentmail.to/v0/inboxes/${INBOX_ID}/threads`, {
     headers: {
@@ -20,7 +20,7 @@ async function downloadFromAgentMail() {
   
   const data = await response.json();
   const threads = data.threads || [];
-  console.log(`Found ${threads.length} threads`);
+  logger.info(`Found ${threads.length} threads`);
   
   // Find the DD156 Part 6 thread
   const targetThread = threads.find(t => 
@@ -29,8 +29,8 @@ async function downloadFromAgentMail() {
   );
   
   if (!targetThread) {
-    console.log('Thread not found');
-    console.log('Available subjects:');
+    logger.info('Thread not found');
+    logger.info('Available subjects:');
     threads.slice(0, 10).forEach(t => console.log(' -', t.subject));
     return;
   }
@@ -57,7 +57,7 @@ async function downloadFromAgentMail() {
     console.log('Attachment ID:', attachment.attachment_id);
     
     // Use the fetchAttachment function from agentmailService
-    console.log('Downloading attachment...');
+    logger.info('Downloading attachment...');
     const attachmentData = await fetchAttachment(
       INBOX_ID,
       targetThread.thread_id,
@@ -71,34 +71,34 @@ async function downloadFromAgentMail() {
     console.log('Saved as DD156_Part_6.pdf (' + (buffer.length / 1024 / 1024).toFixed(2) + ' MB)');
     
     // Now test with Mistral
-    console.log('\n=== Testing with Mistral OCR ===');
+    logger.info('\n=== Testing with Mistral OCR ===');
     
     const result = await processWithMistralOCR(buffer, 'DD156_Part_6.pdf');
     
-    console.log('\nResult summary:');
+    logger.info('\nResult summary:');
     console.log('Success:', result.success);
     console.log('Invoices found:', result.invoices?.length || 0);
     
     if (result.invoices && result.invoices.length > 0) {
-      console.log('\nInvoice details:');
+      logger.info('\nInvoice details:');
       result.invoices.forEach((inv, i) => {
-        console.log(`\nInvoice ${i + 1}:`);
+        logger.info(`\nInvoice ${i + 1}:`);
         console.log('  Vendor:', inv.vendor_name || inv.vendor || 'MISSING');
         console.log('  Invoice #:', inv.invoice_number || 'MISSING');
         console.log('  Total:', inv.total_amount || inv.total || 'MISSING');
         console.log('  Date:', inv.invoice_date || 'MISSING');
       });
     } else {
-      console.log('\n❌ No invoices found!');
+      logger.info('\n❌ No invoices found!');
       console.log('Raw text length:', result.rawText?.length || 0);
       
       // Save raw text to examine
       if (result.rawText) {
         await fs.writeFile('DD156_Part_6_raw_text.txt', result.rawText);
-        console.log('Raw OCR text saved to DD156_Part_6_raw_text.txt');
+        logger.info('Raw OCR text saved to DD156_Part_6_raw_text.txt');
         
         // Show first 2000 chars
-        console.log('\nFirst 2000 chars of OCR text:');
+        logger.info('\nFirst 2000 chars of OCR text:');
         console.log(result.rawText.substring(0, 2000));
         
         // Look for invoice-like patterns
@@ -107,7 +107,7 @@ async function downloadFromAgentMail() {
         const hasCertificateWord = result.rawText.toLowerCase().includes('certificate');
         const hasAmountPattern = /£[\d,]+\.\d{2}/.test(result.rawText) || /\$[\d,]+\.\d{2}/.test(result.rawText);
         
-        console.log('\nText analysis:');
+        logger.info('\nText analysis:');
         console.log('  Contains "invoice":', hasInvoiceWord);
         console.log('  Contains "payment":', hasPaymentWord);
         console.log('  Contains "certificate":', hasCertificateWord);
@@ -115,17 +115,17 @@ async function downloadFromAgentMail() {
         
         // Check if it might be payment certificates instead of invoices
         if (hasCertificateWord && hasPaymentWord) {
-          console.log('\n💡 This appears to be a payment certificate document, not an invoice.');
-          console.log('   Payment certificates are different from invoices - they approve payments for work done.');
+          logger.info('\n💡 This appears to be a payment certificate document, not an invoice.');
+          logger.info('   Payment certificates are different from invoices - they approve payments for work done.');
         }
       }
     }
     
     // Save full results
     await fs.writeFile('DD156_Part_6_results.json', JSON.stringify(result, null, 2));
-    console.log('\nFull results saved to DD156_Part_6_results.json');
+    logger.info('\nFull results saved to DD156_Part_6_results.json');
   } else {
-    console.log('No attachments found in thread messages');
+    logger.info('No attachments found in thread messages');
   }
 }
 

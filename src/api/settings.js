@@ -1,12 +1,13 @@
 import express from 'express';
 import { supabase } from '../utils/supabaseServer.js';
+import { logger } from '../services/logger.js';
 
 const router = express.Router();
 
 // Get custom fields configuration
 router.get('/custom-fields', async (req, res) => {
   try {
-    console.log('GET /api/settings/custom-fields - Fetching custom fields');
+    logger.info('GET /api/settings/custom-fields - Fetching custom fields');
     
     // For now, we'll use a default client
     // In production, this would use auth to get the specific client
@@ -17,23 +18,23 @@ router.get('/custom-fields', async (req, res) => {
       .single();
     
     if (error) {
-      console.error('Error fetching client:', error);
+      logger.error('Error fetching client:', error);
       throw error;
     }
     
-    console.log('Client data:', client);
+    logger.debug('Client data:', { client });
     
     // Get custom_fields directly from the column
     const customFields = client?.custom_fields || [];
     
-    console.log('Returning custom fields:', customFields);
+    logger.debug('Returning custom fields:', { customFields });
     
     res.json({
       success: true,
       customFields: customFields
     });
   } catch (error) {
-    console.error('Error fetching custom fields:', error);
+    logger.error('Error fetching custom fields:', error);
     res.status(500).json({
       success: false,
       error: error.message
@@ -46,7 +47,7 @@ router.post('/custom-fields', async (req, res) => {
   try {
     const { customFields } = req.body;
     
-    console.log('POST /api/settings/custom-fields - Updating custom fields:', customFields);
+    logger.info('POST /api/settings/custom-fields - Updating custom fields:', { customFields });
     
     // Get the client (in production, use auth)
     const { data: client, error: clientError } = await supabase
@@ -56,7 +57,7 @@ router.post('/custom-fields', async (req, res) => {
       .single();
     
     if (clientError) {
-      console.error('Error fetching client:', clientError);
+      logger.error('Error fetching client:', clientError);
       throw clientError;
     }
     
@@ -64,7 +65,7 @@ router.post('/custom-fields', async (req, res) => {
       throw new Error('Client not found');
     }
     
-    console.log('Updating client ID:', client.id);
+    logger.debug('Updating client ID:', { clientId: client.id });
     
     // Update custom fields
     const { error: updateError } = await supabase
@@ -73,11 +74,11 @@ router.post('/custom-fields', async (req, res) => {
       .eq('id', client.id);
     
     if (updateError) {
-      console.error('Error updating custom fields:', updateError);
+      logger.error('Error updating custom fields:', updateError);
       throw updateError;
     }
     
-    console.log('Custom fields updated successfully');
+    logger.info('Custom fields updated successfully');
     
     // Store extraction rules in client settings for now
     // (since ai_configs table doesn't exist yet)
@@ -90,14 +91,14 @@ router.post('/custom-fields', async (req, res) => {
       }
     });
     
-    console.log('Generated extraction rules:', extractionRules);
+    logger.debug('Generated extraction rules:', { extractionRules });
     
     res.json({
       success: true,
       message: 'Custom fields updated successfully'
     });
   } catch (error) {
-    console.error('Error updating custom fields:', error);
+    logger.error('Error updating custom fields:', error);
     res.status(500).json({
       success: false,
       error: error.message
@@ -137,7 +138,7 @@ router.get('/all', async (req, res) => {
       }
     });
   } catch (error) {
-    console.error('Error fetching settings:', error);
+    logger.error('Error fetching settings:', error);
     res.status(500).json({
       success: false,
       error: error.message

@@ -52,7 +52,7 @@ router.get('/', authenticateUser, async (
       .range(offset, offset + limit - 1);
 
     if (error) {
-      console.error('Database error:', error);
+      logger.error('Database error:', error);
       throw new Error('Failed to fetch emails from database');
     }
 
@@ -67,7 +67,7 @@ router.get('/', authenticateUser, async (
       }
     });
   } catch (error) {
-    console.error('Error fetching emails:', error);
+    logger.error('Error fetching emails:', error);
     res.status(500).json({ 
       error: error instanceof Error ? error.message : 'Failed to fetch emails' 
     });
@@ -93,7 +93,7 @@ router.get('/all', async (
       .limit(limit);
 
     if (error) {
-      console.error('Database error:', error);
+      logger.error('Database error:', error);
       throw new Error('Failed to fetch emails from database');
     }
 
@@ -103,7 +103,7 @@ router.get('/all', async (
       limit
     });
   } catch (error) {
-    console.error('Error fetching all emails:', error);
+    logger.error('Error fetching all emails:', error);
     res.status(500).json({ 
       error: error instanceof Error ? error.message : 'Failed to fetch emails' 
     });
@@ -143,7 +143,7 @@ router.get('/:id', authenticateUser, async (
 
     res.json({ email });
   } catch (error) {
-    console.error('Error fetching email:', error);
+    logger.error('Error fetching email:', error);
     res.status(500).json({ 
       error: error instanceof Error ? error.message : 'Failed to fetch email' 
     });
@@ -193,7 +193,7 @@ router.delete('/:id', authenticateUser, async (
       message: 'Email deleted successfully' 
     });
   } catch (error) {
-    console.error('Error deleting email:', error);
+    logger.error('Error deleting email:', error);
     res.status(500).json({ 
       error: error instanceof Error ? error.message : 'Failed to delete email' 
     });

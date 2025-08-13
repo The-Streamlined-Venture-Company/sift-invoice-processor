@@ -8,6 +8,7 @@ import dotenv from 'dotenv';
 import fs from 'fs/promises';
 import pdf from 'pdf-parse/lib/pdf-parse.js';
 import { logProcessingEvent, EventTypes } from './loggingService.js';
+import { logger } from './logger.js';
 import { splitPDFIntoChunks } from '../utils/pdfSplitter.js';
 import { convertPDFToImages } from './pdfConverter.js';
 
@@ -26,14 +27,14 @@ const mistralClient = new Mistral({
  */
 export async function processWithMistralOCR(pdfBuffer, filename, options = {}) {
   try {
-    console.log(`📄 Processing ${filename} with Sift AI...`);
-    console.log(`   File size: ${(pdfBuffer.length / 1024 / 1024).toFixed(2)} MB`);
+    logger.info(`📄 Processing ${filename} with Sift AI...`);
+    logger.info(`   File size: ${(pdfBuffer.length / 1024 / 1024).toFixed(2)} MB`);
     
     // Convert PDF buffer to base64
     const base64Pdf = pdfBuffer.toString('base64');
     const dataUrl = `data:application/pdf;base64,${base64Pdf}`;
     
-    console.log('🤖 Calling Sift AI OCR API...');
+    logger.info('🤖 Calling Sift AI OCR API...');
     const startTime = Date.now();
     
     try {
@@ -66,7 +67,7 @@ export async function processWithMistralOCR(pdfBuffer, filename, options = {}) {
           if ((isTimeout || isServiceUnavailable) && retries < maxRetries) {
             const errorType = isTimeout ? 'Connection timeout' : 'Service unavailable';
             const waitTime = 3000 * (retries + 1); // 3s, 6s, 9s
-            console.log(`⚠️ ${errorType}, retrying in ${waitTime/1000} seconds... (${retries + 1}/${maxRetries})`);
+            logger.info(`⚠️ ${errorType}, retrying in ${waitTime/1000} seconds... (${retries + 1}/${maxRetries})`);
             await new Promise(resolve => setTimeout(resolve, waitTime));
             retries++;
           } else {
@@ -76,28 +77,28 @@ export async function processWithMistralOCR(pdfBuffer, filename, options = {}) {
       }
       
       const processingTime = Date.now() - startTime;
-      console.log(`✅ OCR processing complete in ${processingTime}ms`);
+      logger.info(`✅ OCR processing complete in ${processingTime}ms`);
       
       // The OCR response contains the extracted text and structure
-      console.log('OCR Response keys:', Object.keys(ocrResponse));
+      logger.debug('OCR Response keys:', { keys: Object.keys(ocrResponse) });
       
       // Log usage information if available
       if (ocrResponse.usageInfo) {
-        console.log('📊 OCR Usage:');
-        console.log('   Usage Info:', JSON.stringify(ocrResponse.usageInfo, null, 2));
+        logger.info('📊 OCR Usage:');
+        logger.info('   Usage Info:', { usageInfo: ocrResponse.usageInfo });
         
         // Calculate cost based on Mistral pricing
         // Mistral OCR pricing (as of 2024): 
         // - mistral-ocr-latest: $1 per 1000 pages = $0.001 per page
         const pages = ocrResponse.pages?.length || 0;
         const estimatedCost = pages * 0.001;
-        console.log(`   Pages processed: ${pages}`);
-        console.log(`   Estimated cost: $${estimatedCost.toFixed(4)}`);
+        logger.info(`   Pages processed: ${pages}`);
+        logger.info(`   Estimated cost: $${estimatedCost.toFixed(4)}`);
       }
       
       // Debug the structure of the first page
       if (ocrResponse.pages && ocrResponse.pages.length > 0) {
-        console.log('First page keys:', Object.keys(ocrResponse.pages[0]));
+        logger.debug('First page keys:', { keys: Object.keys(ocrResponse.pages[0]) });
       }
       
       // Extract text from pages array
@@ -127,9 +128,9 @@ export async function processWithMistralOCR(pdfBuffer, filename, options = {}) {
                        ocrResponse.metadata?.pages ||
                        null;
       
-      console.log(`📊 OCR Results:`);
-      console.log(`   Content length: ${extractedContent.length} characters`);
-      console.log(`   Pages: ${pageCount || 'Unknown'}`);
+      logger.info(`📊 OCR Results:`);
+      logger.info(`   Content length: ${extractedContent.length} characters`);
+      logger.info(`   Pages: ${pageCount || 'Unknown'}`);
       
       // If we didn't extract any text, throw error
       if (!extractedContent || extractedContent.length === 0) {
@@ -139,8 +140,8 @@ export async function processWithMistralOCR(pdfBuffer, filename, options = {}) {
       // Check for masking patterns that indicate incomplete OCR
       const maskingDetected = detectMaskingPatterns(extractedContent);
       if (maskingDetected) {
-        console.log('⚠️ OCR masking detected:', maskingDetected);
-        console.log('🔄 Falling back to Pixtral vision model for complete extraction...');
+        logger.warn('⚠️ OCR masking detected:', { maskingDetected });
+        logger.info('🔄 Falling back to Pixtral vision model for complete extraction...');
         
         // Convert PDF to images and use vision model
         const visionResult = await processWithPixtralVision(pdfBuffer, filename, options);
@@ -148,7 +149,7 @@ export async function processWithMistralOCR(pdfBuffer, filename, options = {}) {
           return visionResult;
         }
         // If vision also fails, continue with OCR result
-        console.log('⚠️ Vision fallback failed, continuing with OCR result');
+        logger.info('⚠️ Vision fallback failed, continuing with OCR result');
       }
       
       // Now process the extracted text to identify invoices
@@ -179,11 +180,11 @@ export async function processWithMistralOCR(pdfBuffer, filename, options = {}) {
       };
       
     } catch (error) {
-      console.error('❌ OCR API error:', error);
+      logger.error('❌ OCR API error:', error);
       
       // If OCR fails, fall back to vision model
       if (options.fallbackToVision) {
-        console.log('⚠️ Falling back to Pixtral vision model...');
+        logger.info('⚠️ Falling back to Pixtral vision model...');
         const { processWithMistral } = await import('./mistralService.js');
         return await processWithMistral(pdfBuffer, filename, options);
       }
@@ -192,7 +193,7 @@ export async function processWithMistralOCR(pdfBuffer, filename, options = {}) {
     }
     
   } catch (error) {
-    console.error('❌ Mistral OCR processing error:', error);
+    logger.error('❌ Mistral OCR processing error:', error);
     return {
       success: false,
       error: error.message,
@@ -209,15 +210,15 @@ export async function processWithMistralOCR(pdfBuffer, filename, options = {}) {
  */
 async function extractInvoicesFromOCRText(ocrText, customFields = []) {
   try {
-    console.log('🔍 Analyzing OCR text for invoices...');
-    console.log(`   Text length: ${ocrText.length} characters`);
+    logger.info('🔍 Analyzing OCR text for invoices...');
+    logger.info(`   Text length: ${ocrText.length} characters`);
     
     // For very large texts, process in overlapping chunks
     const MAX_CHUNK_SIZE = 150000; // 150k chars per chunk
     const OVERLAP_SIZE = 5000; // 5k char overlap to avoid cutting invoices
     
     if (ocrText.length > MAX_CHUNK_SIZE) {
-      console.log(`📊 Large text detected (${ocrText.length} chars), processing in chunks...`);
+      logger.info(`📊 Large text detected (${ocrText.length} chars), processing in chunks...`);
       
       const allInvoices = [];
       const seenInvoiceNumbers = new Set();
@@ -229,7 +230,7 @@ async function extractInvoicesFromOCRText(ocrText, customFields = []) {
         const chunkEnd = Math.min(chunkStart + MAX_CHUNK_SIZE, ocrText.length);
         const chunk = ocrText.substring(chunkStart, chunkEnd);
         
-        console.log(`   Processing chunk ${chunkNum} (chars ${chunkStart}-${chunkEnd})...`);
+        logger.info(`   Processing chunk ${chunkNum} (chars ${chunkStart}-${chunkEnd})...`);
         
         const chunkInvoices = await extractInvoicesFromChunk(chunk, customFields);
         
@@ -249,7 +250,7 @@ async function extractInvoicesFromOCRText(ocrText, customFields = []) {
         if (chunkStart >= ocrText.length - OVERLAP_SIZE) break;
       }
       
-      console.log(`✅ Extracted ${allInvoices.length} unique invoices from ${chunkNum} chunks`);
+      logger.info(`✅ Extracted ${allInvoices.length} unique invoices from ${chunkNum} chunks`);
       
       return {
         invoices: allInvoices,
@@ -262,7 +263,7 @@ async function extractInvoicesFromOCRText(ocrText, customFields = []) {
     return await extractInvoicesFromChunk(ocrText, customFields);
     
   } catch (error) {
-    console.error('❌ Invoice extraction error:', error);
+    logger.error('❌ Invoice extraction error:', error);
     throw error;
   }
 }
@@ -399,23 +400,23 @@ CRITICAL INSTRUCTIONS:
     // Debug: Log what the AI actually returned for key fields
     if (extractedData.invoices && extractedData.invoices[0]) {
       const firstInvoice = extractedData.invoices[0];
-      console.log('🔍 AI Extraction Check:');
-      console.log(`   Invoice #: ${firstInvoice.invoice_number || 'MISSING'}`);
-      console.log(`   Date: ${firstInvoice.invoice_date || 'MISSING'}`);
-      console.log(`   Bank Account: ${firstInvoice.bank_account_number || firstInvoice.account_number || 'MISSING'}`);
-      console.log(`   Bank: ${firstInvoice.bank_name || 'MISSING'}`);
-      console.log(`   Sort Code: ${firstInvoice.sort_code || 'NULL'}`);
-      console.log(`   SWIFT: ${firstInvoice.swift_code || 'NULL'}`);
-      console.log(`   Customer Ref: ${firstInvoice.customer_reference || 'NULL'}`);
-      console.log(`   Country: ${firstInvoice.country || 'NULL'}`);
-      console.log(`   Description: ${firstInvoice.description || 'MISSING'}`);
+      logger.info('🔍 AI Extraction Check:');
+      logger.info(`   Invoice #: ${firstInvoice.invoice_number || 'MISSING'}`);
+      logger.info(`   Date: ${firstInvoice.invoice_date || 'MISSING'}`);
+      logger.info(`   Bank Account: ${firstInvoice.bank_account_number || firstInvoice.account_number || 'MISSING'}`);
+      logger.info(`   Bank: ${firstInvoice.bank_name || 'MISSING'}`);
+      logger.info(`   Sort Code: ${firstInvoice.sort_code || 'NULL'}`);
+      logger.info(`   SWIFT: ${firstInvoice.swift_code || 'NULL'}`);
+      logger.info(`   Customer Ref: ${firstInvoice.customer_reference || 'NULL'}`);
+      logger.info(`   Country: ${firstInvoice.country || 'NULL'}`);
+      logger.info(`   Description: ${firstInvoice.description || 'MISSING'}`);
       if (firstInvoice.custom_fields && Object.keys(firstInvoice.custom_fields).length > 0) {
-        console.log(`   Custom Fields:`, JSON.stringify(firstInvoice.custom_fields));
+        logger.info('   Custom Fields:', { customFields: firstInvoice.custom_fields });
       }
     }
     
-    console.log(`✅ Extracted ${extractedData.invoices?.length || 0} invoices`);
-    console.log(`   Confidence: ${extractedData.confidence}%`);
+    logger.info(`✅ Extracted ${extractedData.invoices?.length || 0} invoices`);
+    logger.info(`   Confidence: ${extractedData.confidence}%`);
     
     // Map the invoices to include confidence at invoice level
     const invoicesWithConfidence = (extractedData.invoices || []).map(invoice => ({
@@ -427,7 +428,7 @@ CRITICAL INSTRUCTIONS:
     return invoicesWithConfidence;
     
   } catch (error) {
-    console.error('Error extracting invoices from OCR text:', error);
+    logger.error('Error extracting invoices from OCR text:', error);
     return [];
   }
 }
@@ -439,7 +440,7 @@ CRITICAL INSTRUCTIONS:
  */
 export async function testMistralOCR(pdfPath) {
   try {
-    console.log('🧪 Testing Mistral OCR...');
+    logger.info('🧪 Testing Mistral OCR...');
     
     const pdfBuffer = await fs.readFile(pdfPath);
     const filename = pdfPath.split('/').pop();
@@ -452,22 +453,22 @@ export async function testMistralOCR(pdfPath) {
     });
     
     if (result.success) {
-      console.log('✅ OCR test successful');
-      console.log(`   Invoices found: ${result.invoices?.length || 0}`);
-      console.log(`   Processing time: ${result.processingTime}ms`);
+      logger.info('✅ OCR test successful');
+      logger.info(`   Invoices found: ${result.invoices?.length || 0}`);
+      logger.info(`   Processing time: ${result.processingTime}ms`);
       
       // Save results
       const resultsPath = pdfPath.replace('.pdf', '_ocr_results.json');
       await fs.writeFile(resultsPath, JSON.stringify(result, null, 2));
-      console.log(`💾 Results saved to: ${resultsPath}`);
+      logger.info(`💾 Results saved to: ${resultsPath}`);
     } else {
-      console.log('❌ OCR test failed:', result.error);
+      logger.error('❌ OCR test failed:', result.error);
     }
     
     return result;
     
   } catch (error) {
-    console.error('Test error:', error);
+    logger.error('Test error:', error);
     return { success: false, error: error.message };
   }
 }
@@ -480,14 +481,14 @@ export async function testMistralOCR(pdfPath) {
  */
 export async function compareOCRWithVision(pdfBuffer, filename) {
   try {
-    console.log('📊 Comparing Mistral OCR with Pixtral Vision...');
+    logger.info('📊 Comparing Mistral OCR with Pixtral Vision...');
     
     // Process with OCR
-    console.log('\n1️⃣ Processing with OCR...');
+    logger.info('\n1️⃣ Processing with OCR...');
     const ocrResult = await processWithMistralOCR(pdfBuffer, filename);
     
     // Process with Vision
-    console.log('\n2️⃣ Processing with Vision...');
+    logger.info('\n2️⃣ Processing with Vision...');
     const { processWithMistral } = await import('./mistralService.js');
     const visionResult = await processWithMistral(pdfBuffer, filename);
     
@@ -510,34 +511,34 @@ export async function compareOCRWithVision(pdfBuffer, filename) {
       }
     };
     
-    console.log('\n📈 Comparison Results:');
-    console.log('━'.repeat(50));
-    console.log('Mistral OCR:');
-    console.log(`  Success: ${comparison.ocr.success}`);
-    console.log(`  Invoices: ${comparison.ocr.invoiceCount}`);
-    console.log(`  Pages: ${comparison.ocr.pageCount || 'All'}`);
-    console.log(`  Time: ${comparison.ocr.processingTime}ms`);
-    console.log('\nPixtral Vision:');
-    console.log(`  Success: ${comparison.vision.success}`);
-    console.log(`  Invoices: ${comparison.vision.invoiceCount}`);
-    console.log(`  Pages: ${comparison.vision.pageCount || 'Limited'}`);
-    console.log(`  Confidence: ${comparison.vision.confidence}%`);
-    console.log(`  Time: ${comparison.vision.processingTime}ms`);
-    console.log('━'.repeat(50));
+    logger.info('\n📈 Comparison Results:');
+    logger.info('━'.repeat(50));
+    logger.info('Mistral OCR:');
+    logger.info(`  Success: ${comparison.ocr.success}`);
+    logger.info(`  Invoices: ${comparison.ocr.invoiceCount}`);
+    logger.info(`  Pages: ${comparison.ocr.pageCount || 'All'}`);
+    logger.info(`  Time: ${comparison.ocr.processingTime}ms`);
+    logger.info('\nPixtral Vision:');
+    logger.info(`  Success: ${comparison.vision.success}`);
+    logger.info(`  Invoices: ${comparison.vision.invoiceCount}`);
+    logger.info(`  Pages: ${comparison.vision.pageCount || 'Limited'}`);
+    logger.info(`  Confidence: ${comparison.vision.confidence}%`);
+    logger.info(`  Time: ${comparison.vision.processingTime}ms`);
+    logger.info('━'.repeat(50));
     
     // Determine winner
     if (comparison.ocr.invoiceCount > comparison.vision.invoiceCount) {
-      console.log('\n🏆 OCR found more invoices!');
+      logger.info('\n🏆 OCR found more invoices!');
     } else if (comparison.vision.invoiceCount > comparison.ocr.invoiceCount) {
-      console.log('\n🏆 Vision found more invoices!');
+      logger.info('\n🏆 Vision found more invoices!');
     } else {
-      console.log('\n🤝 Both methods found the same number of invoices');
+      logger.info('\n🤝 Both methods found the same number of invoices');
     }
     
     return comparison;
     
   } catch (error) {
-    console.error('Comparison error:', error);
+    logger.error('Comparison error:', error);
     return { error: error.message };
   }
 }
@@ -587,17 +588,17 @@ function detectMaskingPatterns(content) {
  */
 async function processWithPixtralVision(pdfBuffer, filename, options = {}) {
   try {
-    console.log('🖼️ Converting PDF to images for vision processing...');
+    logger.info('🖼️ Converting PDF to images for vision processing...');
     
     // Convert PDF to images
     const images = await convertPDFToImages(pdfBuffer);
-    console.log(`   Converted to ${images.length} image(s)`);
+    logger.info(`   Converted to ${images.length} image(s)`);
     
     // Process each page with vision model
     let allText = '';
     
     for (let i = 0; i < images.length; i++) {
-      console.log(`   Processing page ${i + 1} with Pixtral...`);
+      logger.info(`   Processing page ${i + 1} with Pixtral...`);
       
       const imageDataUrl = `data:image/png;base64,${images[i].data}`;
       
@@ -634,8 +635,8 @@ Return the COMPLETE text content exactly as shown, including all payment details
       allText += pageText + '\n\n';
     }
     
-    console.log('✅ Vision extraction complete');
-    console.log(`   Total text length: ${allText.length} characters`);
+    logger.info('✅ Vision extraction complete');
+    logger.info(`   Total text length: ${allText.length} characters`);
     
     // Check if we got better results
     const hasBankDetails = allText.includes('Sort Code') || 
@@ -644,7 +645,7 @@ Return the COMPLETE text content exactly as shown, including all payment details
                            /\d{8}/.test(allText);
     
     if (hasBankDetails) {
-      console.log('✅ Vision model successfully extracted bank details');
+      logger.info('✅ Vision model successfully extracted bank details');
     }
     
     // Extract invoices from the vision-extracted text
@@ -661,7 +662,7 @@ Return the COMPLETE text content exactly as shown, including all payment details
     };
     
   } catch (error) {
-    console.error('❌ Vision processing error:', error);
+    logger.error('❌ Vision processing error:', error);
     return {
       success: false,
       error: error.message,

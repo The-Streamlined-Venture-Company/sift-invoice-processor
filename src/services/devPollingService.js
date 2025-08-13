@@ -39,13 +39,13 @@ class DevPollingService {
         JSON.stringify([...this.processedIds], null, 2)
       );
     } catch (error) {
-      console.error('Failed to save processed IDs:', error);
+      logger.error('Failed to save processed IDs:', error);
     }
   }
 
   async checkForNewEmails() {
     try {
-      console.log('🔍 Checking for new emails...');
+      logger.info('🔍 Checking for new emails...');
       const response = await fetch(`https://api.agentmail.to/v0/inboxes/${INBOX_ID}/threads`, {
         headers: {
           'Authorization': `Bearer ${AGENTMAIL_API_KEY}`
@@ -57,7 +57,7 @@ class DevPollingService {
       }
 
       const data = await response.json();
-      console.log(`📧 Found ${data.threads?.length || 0} total threads`);
+      logger.info(`📧 Found ${data.threads?.length || 0} total threads`);
       
       if (data.threads && data.threads.length > 0) {
         let newEmailCount = 0;
@@ -68,8 +68,8 @@ class DevPollingService {
           const threadDate = new Date(thread.timestamp);
           return threadDate > timeWindowAgo;
         });
-        console.log(`   Recent threads (< 24 hours): ${recentThreads.length}`);
-        console.log(`   Already processed: ${this.processedIds.size}`);
+        logger.info(`   Recent threads (< 24 hours): ${recentThreads.length}`);
+        logger.info(`   Already processed: ${this.processedIds.size}`);
         
         // SAFETY: Limit to 5 emails per poll cycle
         const threadsToProcess = recentThreads
@@ -77,13 +77,13 @@ class DevPollingService {
           .slice(0, 5);
         
         if (threadsToProcess.length > 0) {
-          console.log(`📨 Found ${threadsToProcess.length} new email(s) to process`);
+          logger.info(`📨 Found ${threadsToProcess.length} new email(s) to process`);
         } else if (recentThreads.length > 0) {
-          console.log(`✅ No new emails (${recentThreads.length} recent, all processed)`);
+          logger.info(`✅ No new emails (${recentThreads.length} recent, all processed)`);
         }
         
         for (const thread of threadsToProcess) {
-          console.log(`📨 Processing: ${thread.subject}`);
+          logger.info(`📨 Processing: ${thread.subject}`);
           
           // Get full thread details
           const threadResponse = await fetch(`https://api.agentmail.to/v0/inboxes/${INBOX_ID}/threads/${thread.thread_id}`, {
@@ -93,7 +93,7 @@ class DevPollingService {
           });
           
           if (!threadResponse.ok) {
-            console.error(`❌ Failed to fetch thread details: ${threadResponse.status}`);
+            logger.error(`❌ Failed to fetch thread details: ${threadResponse.status}`);
             continue;
           }
           
@@ -126,9 +126,9 @@ class DevPollingService {
             const result = await webhookResponse.json();
             
             if (result.duplicate) {
-              console.log(`⚠️  Already in database: ${thread.subject}`);
+              logger.info(`⚠️  Already in database: ${thread.subject}`);
             } else {
-              console.log(`✅ Processed: ${result.success ? 'Success' : 'Failed'}`);
+              logger.info(`✅ Processed: ${result.success ? 'Success' : 'Failed'}`);
               newEmailCount++;
             }
           } catch (error) {
@@ -143,7 +143,7 @@ class DevPollingService {
         }
         
         if (newEmailCount > 0) {
-          console.log(`📊 Processed ${newEmailCount} new email(s)`);
+          logger.info(`📊 Processed ${newEmailCount} new email(s)`);
           await this.saveProcessedIds();
         }
         
@@ -162,19 +162,19 @@ class DevPollingService {
   async start() {
     // CRITICAL: Only run in development
     if (process.env.NODE_ENV === 'production') {
-      console.log('🚫 Dev polling disabled in production (using webhooks)');
+      logger.info('🚫 Dev polling disabled in production (using webhooks)');
       return;
     }
 
     // Check if explicitly disabled
     if (process.env.DISABLE_DEV_POLLING === 'true') {
-      console.log('🚫 Dev polling explicitly disabled');
+      logger.info('🚫 Dev polling explicitly disabled');
       return;
     }
 
-    console.log('🔄 Starting development email polling service');
-    console.log(`📧 Monitoring: ${INBOX_ID}`);
-    console.log(`⏱️  Poll interval: ${POLL_INTERVAL / 1000} seconds`);
+    logger.info('🔄 Starting development email polling service');
+    logger.info(`📧 Monitoring: ${INBOX_ID}`);
+    logger.info(`⏱️  Poll interval: ${POLL_INTERVAL / 1000} seconds`);
     
     this.isRunning = true;
     await this.loadProcessedIds();
@@ -191,7 +191,7 @@ class DevPollingService {
   }
 
   stop() {
-    console.log('🛑 Stopping development polling service');
+    logger.info('🛑 Stopping development polling service');
     this.isRunning = false;
     
     if (this.pollInterval) {

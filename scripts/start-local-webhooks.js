@@ -21,9 +21,9 @@ async function checkNgrokInstalled() {
     await execAsync('which ngrok');
     return true;
   } catch {
-    console.log('❌ ngrok is not installed.');
-    console.log('📦 Install with: brew install ngrok');
-    console.log('   or download from: https://ngrok.com/download');
+    logger.info('❌ ngrok is not installed.');
+    logger.info('📦 Install with: brew install ngrok');
+    logger.info('   or download from: https://ngrok.com/download');
     return false;
   }
 }
@@ -46,7 +46,7 @@ async function getNgrokUrl() {
 
 async function updateAgentMailWebhook(webhookUrl) {
   try {
-    console.log(`📮 Updating AgentMail webhook to: ${webhookUrl}`);
+    logger.info(`📮 Updating AgentMail webhook to: ${webhookUrl}`);
     
     const response = await fetch(`https://api.agentmail.to/v0/webhooks/${WEBHOOK_ID}`, {
       method: 'PATCH',
@@ -60,20 +60,20 @@ async function updateAgentMailWebhook(webhookUrl) {
     });
     
     if (response.ok) {
-      console.log('✅ AgentMail webhook updated successfully!');
+      logger.info('✅ AgentMail webhook updated successfully!');
       return true;
     } else {
       console.error('❌ Failed to update webhook:', await response.text());
       return false;
     }
   } catch (error) {
-    console.error('❌ Error updating webhook:', error);
+    logger.error('❌ Error updating webhook:', error);
     return false;
   }
 }
 
 async function startNgrok() {
-  console.log(`🚇 Starting ngrok tunnel on port ${PORT}...`);
+  logger.info(`🚇 Starting ngrok tunnel on port ${PORT}...`);
   
   // Kill any existing ngrok processes
   try {
@@ -100,17 +100,17 @@ async function startNgrok() {
   }
   
   if (ngrokUrl) {
-    console.log(`✅ ngrok tunnel established: ${ngrokUrl}`);
+    logger.info(`✅ ngrok tunnel established: ${ngrokUrl}`);
     return { url: ngrokUrl, process: ngrok };
   } else {
-    console.error('❌ Failed to get ngrok URL');
+    logger.error('❌ Failed to get ngrok URL');
     ngrok.kill();
     return null;
   }
 }
 
 async function main() {
-  console.log('🚀 Starting local webhook development environment...\n');
+  logger.info('🚀 Starting local webhook development environment...\n');
   
   // Check if ngrok is installed
   if (!await checkNgrokInstalled()) {
@@ -121,14 +121,14 @@ async function main() {
   try {
     const response = await fetch(`http://localhost:${PORT}/api/health`);
     if (!response.ok) {
-      console.log(`⚠️  Server not responding on port ${PORT}`);
-      console.log('💡 Start your server first: npm run dev:server');
+      logger.info(`⚠️  Server not responding on port ${PORT}`);
+      logger.info('💡 Start your server first: npm run dev:server');
       process.exit(1);
     }
   } catch {
-    console.log(`⚠️  Server not running on port ${PORT}`);
-    console.log('💡 Start your server first: npm run dev:server');
-    console.log('\n Or run everything together: npm run dev:all');
+    logger.info(`⚠️  Server not running on port ${PORT}`);
+    logger.info('💡 Start your server first: npm run dev:server');
+    logger.info('\n Or run everything together: npm run dev:all');
     process.exit(1);
   }
   
@@ -141,21 +141,21 @@ async function main() {
   // Update AgentMail webhook
   const updated = await updateAgentMailWebhook(ngrokResult.url);
   if (!updated) {
-    console.log('⚠️  Webhook update failed, but ngrok is running');
-    console.log('📝 You can manually update it with:');
-    console.log(`   node scripts/update-agentmail-webhook.js update ${ngrokResult.url}/webhook/agentmail`);
+    logger.info('⚠️  Webhook update failed, but ngrok is running');
+    logger.info('📝 You can manually update it with:');
+    logger.info(`   node scripts/update-agentmail-webhook.js update ${ngrokResult.url}/webhook/agentmail`);
   }
   
   console.log('\n' + '='.repeat(60));
-  console.log('📧 Send emails to: siftmail@agentmail.to');
-  console.log(`🔗 Webhook URL: ${ngrokResult.url}/webhook/agentmail`);
-  console.log(`📊 ngrok dashboard: http://localhost:4040`);
+  logger.info('📧 Send emails to: siftmail@agentmail.to');
+  logger.info(`🔗 Webhook URL: ${ngrokResult.url}/webhook/agentmail`);
+  logger.info(`📊 ngrok dashboard: http://localhost:4040`);
   console.log('='.repeat(60));
-  console.log('\n👀 Watching for webhooks... (Press Ctrl+C to stop)\n');
+  logger.info('\n👀 Watching for webhooks... (Press Ctrl+C to stop)\n');
   
   // Handle cleanup on exit
   process.on('SIGINT', () => {
-    console.log('\n🛑 Shutting down ngrok...');
+    logger.info('\n🛑 Shutting down ngrok...');
     ngrokResult.process.kill();
     process.exit(0);
   });
@@ -165,6 +165,6 @@ async function main() {
 }
 
 main().catch(error => {
-  console.error('❌ Fatal error:', error);
+  logger.error('❌ Fatal error:', error);
   process.exit(1);
 });

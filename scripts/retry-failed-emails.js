@@ -14,7 +14,7 @@ const supabase = createClient(
 );
 
 async function retryFailedEmails() {
-  console.log('🔄 Finding failed emails to retry...\n');
+  logger.info('🔄 Finding failed emails to retry...\n');
   
   try {
     // Find emails that failed or have low confidence
@@ -25,17 +25,17 @@ async function retryFailedEmails() {
       .order('created_at', { ascending: false });
     
     if (!failedEmails || failedEmails.length === 0) {
-      console.log('✅ No failed emails to retry');
+      logger.info('✅ No failed emails to retry');
       return;
     }
     
-    console.log(`Found ${failedEmails.length} failed/low-confidence emails to retry\n`);
+    logger.info(`Found ${failedEmails.length} failed/low-confidence emails to retry\n`);
     
     for (const email of failedEmails) {
-      console.log(`\n📧 Retrying: ${email.email_subject}`);
-      console.log(`   Status: ${email.processing_status}`);
-      console.log(`   Confidence: ${email.confidence_score || 0}%`);
-      console.log(`   Error: ${email.error_message || 'None'}`);
+      logger.info(`\n📧 Retrying: ${email.email_subject}`);
+      logger.info(`   Status: ${email.processing_status}`);
+      logger.info(`   Confidence: ${email.confidence_score || 0}%`);
+      logger.info(`   Error: ${email.error_message || 'None'}`);
       
       // Try to get thread ID from AgentMail
       const inboxId = 'siftmail@agentmail.to';
@@ -55,11 +55,11 @@ async function retryFailedEmails() {
       );
       
       if (!matchingThread) {
-        console.log('   ❌ Could not find thread in AgentMail');
+        logger.info('   ❌ Could not find thread in AgentMail');
         continue;
       }
       
-      console.log(`   ✅ Found thread: ${matchingThread.thread_id}`);
+      logger.info(`   ✅ Found thread: ${matchingThread.thread_id}`);
       
       // Get thread details with attachments
       const threadDetail = await axios.get(
@@ -77,17 +77,17 @@ async function retryFailedEmails() {
       );
       
       if (pdfAttachments.length === 0) {
-        console.log('   ⚠️ No PDF attachments found');
+        logger.info('   ⚠️ No PDF attachments found');
         continue;
       }
       
-      console.log(`   📎 Found ${pdfAttachments.length} PDF attachments`);
+      logger.info(`   📎 Found ${pdfAttachments.length} PDF attachments`);
       
       // Fetch PDFs
       const pdfs = [];
       for (const pdf of pdfAttachments) {
         try {
-          console.log(`   Fetching ${pdf.filename}...`);
+          logger.info(`   Fetching ${pdf.filename}...`);
           const attachmentResponse = await axios.get(
             `https://api.agentmail.to/v0/inboxes/${inboxId}/threads/${matchingThread.thread_id}/attachments/${pdf.attachment_id || pdf.id}`,
             {
@@ -104,19 +104,19 @@ async function retryFailedEmails() {
             mimetype: 'application/pdf'
           });
           
-          console.log(`   ✅ Fetched (${attachmentResponse.data.byteLength} bytes)`);
+          logger.info(`   ✅ Fetched (${attachmentResponse.data.byteLength} bytes)`);
         } catch (error) {
           console.error(`   ❌ Failed to fetch ${pdf.filename}:`, error.message);
         }
       }
       
       if (pdfs.length === 0) {
-        console.log('   ❌ Could not fetch any PDFs');
+        logger.info('   ❌ Could not fetch any PDFs');
         continue;
       }
       
       // Process with Anthropic
-      console.log(`   🤖 Processing ${pdfs.length} PDFs with Anthropic...`);
+      logger.info(`   🤖 Processing ${pdfs.length} PDFs with Anthropic...`);
       
       try {
         const result = await extractInvoiceFromMultiplePDFs(pdfs, {
@@ -126,7 +126,7 @@ async function retryFailedEmails() {
         
         // Handle multiple invoices
         if (result.multiple_invoices) {
-          console.log(`   ✅ Extracted ${result.invoice_count} invoices successfully!`);
+          logger.info(`   ✅ Extracted ${result.invoice_count} invoices successfully!`);
           
           // Update the original email record
           await supabase
@@ -168,7 +168,7 @@ async function retryFailedEmails() {
             })
             .eq('id', email.id);
             
-          console.log(`   ✅ Updated successfully with ${result.confidence}% confidence`);
+          logger.info(`   ✅ Updated successfully with ${result.confidence}% confidence`);
         }
         
       } catch (error) {
@@ -183,10 +183,10 @@ async function retryFailedEmails() {
       }
     }
     
-    console.log('\n✅ Retry process completed');
+    logger.info('\n✅ Retry process completed');
     
   } catch (error) {
-    console.error('❌ Error:', error);
+    logger.error('❌ Error:', error);
   }
 }
 

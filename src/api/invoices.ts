@@ -75,7 +75,7 @@ router.get('/', authenticateUser, async (req: AuthenticatedRequest, res: Respons
       count: invoices.length
     });
   } catch (error: any) {
-    console.error('Error fetching invoices:', error);
+    logger.error('Error fetching invoices:', error);
     res.status(500).json({ 
       success: false, 
       error: error.message 
@@ -166,7 +166,7 @@ router.get('/stats', authenticateUser, async (req: AuthenticatedRequest, res: Re
       stats
     });
   } catch (error: any) {
-    console.error('Error fetching invoice stats:', error);
+    logger.error('Error fetching invoice stats:', error);
     res.status(500).json({ 
       success: false, 
       error: error.message 
@@ -234,7 +234,7 @@ router.get('/:id', authenticateUser, async (req: AuthenticatedRequest, res: Resp
       invoice
     });
   } catch (error: any) {
-    console.error('Error fetching invoice:', error);
+    logger.error('Error fetching invoice:', error);
     res.status(500).json({ 
       success: false, 
       error: error.message 

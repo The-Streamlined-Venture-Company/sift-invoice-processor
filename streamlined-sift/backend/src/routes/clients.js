@@ -19,7 +19,7 @@ router.get('/:id', async (req, res) => {
     
     res.json(data);
   } catch (error) {
-    console.error('Error fetching client:', error);
+    logger.error('Error fetching client:', error);
     res.status(500).json({ error: 'Failed to fetch client data' });
   }
 });
@@ -54,7 +54,7 @@ router.get('/:id/emails', async (req, res) => {
       }
     });
   } catch (error) {
-    console.error('Error fetching emails:', error);
+    logger.error('Error fetching emails:', error);
     res.status(500).json({ error: 'Failed to fetch emails' });
   }
 });
@@ -99,7 +99,7 @@ router.put('/:id/ai-config', async (req, res) => {
 
     res.json(result.data);
   } catch (error) {
-    console.error('Error updating AI config:', error);
+    logger.error('Error updating AI config:', error);
     res.status(500).json({ error: 'Failed to update AI configuration' });
   }
 });
@@ -119,7 +119,7 @@ router.put('/:id/sheet-config', async (req, res) => {
 
     res.json(data);
   } catch (error) {
-    console.error('Error updating sheet config:', error);
+    logger.error('Error updating sheet config:', error);
     res.status(500).json({ error: 'Failed to update sheet configuration' });
   }
 });
@@ -136,7 +136,7 @@ router.post('/:id/reprocess', async (req, res) => {
       result
     });
   } catch (error) {
-    console.error('Error reprocessing email:', error);
+    logger.error('Error reprocessing email:', error);
     res.status(500).json({ error: 'Failed to reprocess email' });
   }
 });

@@ -5,7 +5,7 @@ export const verifyWebhookSignature = (req, res, next) => {
     const webhookSecret = process.env.AGENTMAIL_WEBHOOK_SECRET;
     
     if (!webhookSecret) {
-      console.warn('No webhook secret configured, skipping verification');
+      logger.warn('No webhook secret configured, skipping verification');
       return next();
     }
 
@@ -27,7 +27,7 @@ export const verifyWebhookSignature = (req, res, next) => {
 
     next();
   } catch (error) {
-    console.error('Webhook verification error:', error);
+    logger.error('Webhook verification error:', error);
     res.status(500).json({ error: 'Webhook verification failed' });
   }
 };

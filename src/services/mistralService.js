@@ -35,7 +35,7 @@ const DEFAULT_MODEL = MISTRAL_MODELS.PIXTRAL_12B;
  */
 async function pdfToImages(pdfBuffer, filename) {
   try {
-    console.log(`📄 Converting PDF to images: ${filename}`);
+    logger.info(`📄 Converting PDF to images: ${filename}`);
     
     const images = [];
     // Lower resolution for large PDFs to avoid timeouts
@@ -45,20 +45,20 @@ async function pdfToImages(pdfBuffer, filename) {
       // Convert to base64
       const base64Image = image.toString('base64');
       images.push(base64Image);
-      console.log(`   ✅ Converted page ${images.length}`);
+      logger.info(`   ✅ Converted page ${images.length}`);
       
       // Limit to 4 images for large documents to avoid timeouts
       if (images.length >= 4) {
-        console.log('   ⚠️ Limiting to 4 pages for large documents');
+        logger.info('   ⚠️ Limiting to 4 pages for large documents');
         break;
       }
     }
     
-    console.log(`✅ Converted ${images.length} pages to images`);
+    logger.info(`✅ Converted ${images.length} pages to images`);
     return images;
     
   } catch (error) {
-    console.error('Error converting PDF to images:', error);
+    logger.error('Error converting PDF to images:', error);
     throw error;
   }
 }
@@ -72,7 +72,7 @@ async function pdfToImages(pdfBuffer, filename) {
  */
 async function extractWithMistral(base64Images, filename, customFields = []) {
   try {
-    console.log(`🤖 Processing with Mistral ${DEFAULT_MODEL}...`);
+    logger.info(`🤖 Processing with Mistral ${DEFAULT_MODEL}...`);
     
     // Build the prompt for invoice extraction
     let prompt = `You are an expert invoice data extractor. Analyze these document images and extract ALL invoice information.
@@ -177,7 +177,7 @@ If you cannot find a field, use null. Be precise with numbers and dates.`;
     });
     
     const processingTime = Date.now() - startTime;
-    console.log(`✅ Mistral processing complete in ${processingTime}ms`);
+    logger.info(`✅ Mistral processing complete in ${processingTime}ms`);
     
     // Parse the response
     let result = response.choices[0].message.content;
@@ -193,10 +193,10 @@ If you cannot find a field, use null. Be precise with numbers and dates.`;
     
     // Log token usage
     if (response.usage) {
-      console.log(`📊 Token Usage:`);
-      console.log(`   Input tokens: ${response.usage.prompt_tokens}`);
-      console.log(`   Output tokens: ${response.usage.completion_tokens}`);
-      console.log(`   Total tokens: ${response.usage.total_tokens}`);
+      logger.info(`📊 Token Usage:`);
+      logger.info(`   Input tokens: ${response.usage.prompt_tokens}`);
+      logger.info(`   Output tokens: ${response.usage.completion_tokens}`);
+      logger.info(`   Total tokens: ${response.usage.total_tokens}`);
     }
     
     return {
@@ -208,7 +208,7 @@ If you cannot find a field, use null. Be precise with numbers and dates.`;
     };
     
   } catch (error) {
-    console.error('Error in Mistral extraction:', error);
+    logger.error('Error in Mistral extraction:', error);
     return {
       success: false,
       error: error.message,
@@ -226,7 +226,7 @@ If you cannot find a field, use null. Be precise with numbers and dates.`;
  */
 export async function processWithMistral(pdfBuffer, filename, options = {}) {
   try {
-    console.log(`🎯 Processing ${filename} with Mistral...`);
+    logger.info(`🎯 Processing ${filename} with Mistral...`);
     
     // Convert PDF to images
     const images = await pdfToImages(pdfBuffer, filename);
@@ -248,10 +248,10 @@ export async function processWithMistral(pdfBuffer, filename, options = {}) {
     
     const { invoices, confidence, confidence_explanation } = extractionResult.data;
     
-    console.log(`📊 Mistral Results:`);
-    console.log(`   Invoices found: ${invoices?.length || 0}`);
-    console.log(`   Confidence: ${confidence}%`);
-    console.log(`   Explanation: ${confidence_explanation}`);
+    logger.info(`📊 Mistral Results:`);
+    logger.info(`   Invoices found: ${invoices?.length || 0}`);
+    logger.info(`   Confidence: ${confidence}%`);
+    logger.info(`   Explanation: ${confidence_explanation}`);
     
     // Transform to our standard format
     const processedInvoices = invoices?.map(invoice => ({
@@ -300,7 +300,7 @@ export async function processWithMistral(pdfBuffer, filename, options = {}) {
     };
     
   } catch (error) {
-    console.error('❌ Mistral processing error:', error);
+    logger.error('❌ Mistral processing error:', error);
     return {
       success: false,
       error: error.message,
@@ -318,7 +318,7 @@ export async function processWithMistral(pdfBuffer, filename, options = {}) {
  */
 export async function processImageWithMistral(imageBuffer, filename, options = {}) {
   try {
-    console.log(`🖼️ Processing image ${filename} with Mistral...`);
+    logger.info(`🖼️ Processing image ${filename} with Mistral...`);
     
     const base64Image = imageBuffer.toString('base64');
     const extractionResult = await extractWithMistral(
@@ -339,7 +339,7 @@ export async function processImageWithMistral(imageBuffer, filename, options = {
     };
     
   } catch (error) {
-    console.error('❌ Mistral image processing error:', error);
+    logger.error('❌ Mistral image processing error:', error);
     return {
       success: false,
       error: error.message
@@ -353,7 +353,7 @@ export async function processImageWithMistral(imageBuffer, filename, options = {
  */
 export async function testMistralConnection() {
   try {
-    console.log('🔍 Testing Mistral connection...');
+    logger.info('🔍 Testing Mistral connection...');
     
     const response = await mistralClient.chat.complete({
       model: DEFAULT_MODEL,
@@ -367,9 +367,9 @@ export async function testMistralConnection() {
     });
     
     if (response.choices && response.choices.length > 0) {
-      console.log('✅ Mistral connection successful');
-      console.log(`   Model: ${DEFAULT_MODEL}`);
-      console.log(`   Response: ${response.choices[0].message.content}`);
+      logger.info('✅ Mistral connection successful');
+      logger.info(`   Model: ${DEFAULT_MODEL}`);
+      logger.info(`   Response: ${response.choices[0].message.content}`);
       return {
         success: true,
         model: DEFAULT_MODEL,
@@ -380,7 +380,7 @@ export async function testMistralConnection() {
     throw new Error('No response from Mistral');
     
   } catch (error) {
-    console.error('❌ Mistral connection test failed:', error);
+    logger.error('❌ Mistral connection test failed:', error);
     return {
       success: false,
       error: error.message
@@ -397,7 +397,7 @@ export async function testMistralConnection() {
  */
 export async function compareMistralWithAnthropic(pdfBuffer, filename, anthropicResult) {
   try {
-    console.log('📊 Comparing Mistral with Anthropic...');
+    logger.info('📊 Comparing Mistral with Anthropic...');
     
     const mistralResult = await processWithMistral(pdfBuffer, filename);
     
@@ -417,24 +417,24 @@ export async function compareMistralWithAnthropic(pdfBuffer, filename, anthropic
       }
     };
     
-    console.log('\n📈 Comparison Results:');
-    console.log('━'.repeat(50));
-    console.log('Mistral:');
-    console.log(`  Success: ${comparison.mistral.success}`);
-    console.log(`  Invoices: ${comparison.mistral.invoiceCount}`);
-    console.log(`  Confidence: ${comparison.mistral.confidence}%`);
-    console.log(`  Time: ${comparison.mistral.processingTime}ms`);
-    console.log('\nAnthropic:');
-    console.log(`  Success: ${comparison.anthropic.success}`);
-    console.log(`  Invoices: ${comparison.anthropic.invoiceCount}`);
-    console.log(`  Confidence: ${comparison.anthropic.confidence}%`);
-    console.log(`  Time: ${comparison.anthropic.processingTime}ms`);
-    console.log('━'.repeat(50));
+    logger.info('\n📈 Comparison Results:');
+    logger.info('━'.repeat(50));
+    logger.info('Mistral:');
+    logger.info(`  Success: ${comparison.mistral.success}`);
+    logger.info(`  Invoices: ${comparison.mistral.invoiceCount}`);
+    logger.info(`  Confidence: ${comparison.mistral.confidence}%`);
+    logger.info(`  Time: ${comparison.mistral.processingTime}ms`);
+    logger.info('\nAnthropic:');
+    logger.info(`  Success: ${comparison.anthropic.success}`);
+    logger.info(`  Invoices: ${comparison.anthropic.invoiceCount}`);
+    logger.info(`  Confidence: ${comparison.anthropic.confidence}%`);
+    logger.info(`  Time: ${comparison.anthropic.processingTime}ms`);
+    logger.info('━'.repeat(50));
     
     return comparison;
     
   } catch (error) {
-    console.error('Error in comparison:', error);
+    logger.error('Error in comparison:', error);
     return { error: error.message };
   }
 }

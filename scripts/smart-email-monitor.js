@@ -54,13 +54,13 @@ async function isEmailProcessed(messageId) {
       .limit(1);
     
     if (error) {
-      console.error('Error checking processed status:', error);
+      logger.error('Error checking processed status:', error);
       return false;
     }
     
     return data && data.length > 0;
   } catch (error) {
-    console.error('Exception checking processed status:', error);
+    logger.error('Exception checking processed status:', error);
     return false;
   }
 }
@@ -68,7 +68,7 @@ async function isEmailProcessed(messageId) {
 // Poll for new emails (runs continuously)
 async function pollForEmails() {
   try {
-    console.log('📡 Checking for new emails...');
+    logger.info('📡 Checking for new emails...');
     
     const response = await fetch(`https://api.agentmail.to/v0/inboxes/${INBOX_ID}/messages`, {
       headers: {
@@ -99,7 +99,7 @@ async function pollForEmails() {
             continue;
           }
           // If not in database, allow reprocessing
-          console.log(`   ⚠️ Reprocessing failed email: ${message.subject}`);
+          logger.info(`   ⚠️ Reprocessing failed email: ${message.subject}`);
           processedMessageIds.delete(message.message_id);
         }
         
@@ -112,10 +112,10 @@ async function pollForEmails() {
         }
         
         newEmailsFound++;
-        console.log(`📨 New email detected: ${message.subject}`);
-        console.log(`   From: ${message.from?.[0]?.email || message.from}`);
-        console.log(`   Message ID: ${message.message_id}`);
-        console.log(`   Attachments: ${message.attachments?.length || 0}`);
+        logger.info(`📨 New email detected: ${message.subject}`);
+        logger.info(`   From: ${message.from?.[0]?.email || message.from}`);
+        logger.info(`   Message ID: ${message.message_id}`);
+        logger.info(`   Attachments: ${message.attachments?.length || 0}`);
         
         // Log the message structure to understand what we're getting
         console.log(`   Full message structure:`, JSON.stringify(message, null, 2).substring(0, 1000));
@@ -149,7 +149,7 @@ async function pollForEmails() {
           const result = await webhookResponse.json();
           
           if (result.success) {
-            console.log(`   ✅ Processed successfully`);
+            logger.info(`   ✅ Processed successfully`);
             processedMessageIds.add(message.message_id);
             
             // Keep set size manageable
@@ -158,23 +158,23 @@ async function pollForEmails() {
               processedMessageIds = new Set(idsArray.slice(-50));
             }
           } else {
-            console.log(`   ⚠️ Processing failed: ${result.error || result.message}`);
+            logger.info(`   ⚠️ Processing failed: ${result.error || result.message}`);
           }
         } catch (error) {
-          console.error(`   ❌ Error sending to webhook: ${error.message}`);
+          logger.error(`   ❌ Error sending to webhook: ${error.message}`);
         }
       }
       
       // Show summary
       if (newEmailsFound > 0) {
-        console.log(`   ✅ Processed ${newEmailsFound} new email(s)`);
+        logger.info(`   ✅ Processed ${newEmailsFound} new email(s)`);
       } else if (alreadyProcessed > 0) {
-        console.log(`   ℹ️ Found ${alreadyProcessed} already processed email(s), nothing new`);
+        logger.info(`   ℹ️ Found ${alreadyProcessed} already processed email(s), nothing new`);
       } else {
-        console.log(`   ℹ️ No recent emails found`);
+        logger.info(`   ℹ️ No recent emails found`);
       }
     } else {
-      console.log(`   ℹ️ Inbox is empty`);
+      logger.info(`   ℹ️ Inbox is empty`);
     }
   } catch (error) {
     console.error('❌ Polling error:', error.message);
@@ -183,10 +183,10 @@ async function pollForEmails() {
 
 // Main monitoring loop
 async function monitor() {
-  console.log('🚀 Smart Email Monitor Started');
+  logger.info('🚀 Smart Email Monitor Started');
   console.log('📧 Monitoring inbox:', INBOX_ID);
-  console.log('⚡ Mode: Dual (Webhook + Polling with deduplication)');
-  console.log('🔄 Checking for new emails every 30 seconds\n');
+  logger.info('⚡ Mode: Dual (Webhook + Polling with deduplication)');
+  logger.info('🔄 Checking for new emails every 30 seconds\n');
   
   // ALWAYS poll regardless of webhook status - this ensures we never miss emails
   setInterval(async () => {
@@ -196,18 +196,18 @@ async function monitor() {
     // Status update every 2 minutes
     if (Date.now() % 120000 < POLL_INTERVAL) {
       const processedCount = processedMessageIds.size;
-      console.log(`📊 Status: Active | Processed IDs in memory: ${processedCount} | Time: ${new Date().toLocaleTimeString()}`);
+      logger.info(`📊 Status: Active | Processed IDs in memory: ${processedCount} | Time: ${new Date().toLocaleTimeString()}`);
     }
   }, POLL_INTERVAL);
   
   // Initial poll
-  console.log('🔍 Initial check for unprocessed emails...');
+  logger.info('🔍 Initial check for unprocessed emails...');
   await pollForEmails();
 }
 
 // Handle graceful shutdown
 process.on('SIGINT', () => {
-  console.log('\n👋 Stopping Smart Email Monitor...');
+  logger.info('\n👋 Stopping Smart Email Monitor...');
   process.exit(0);
 });
 

@@ -9,7 +9,7 @@ dotenv.config();
 const INBOX_ID = 'siftmail@agentmail.to';
 
 async function reprocessLastEmail() {
-  console.log('Finding last processed email...');
+  logger.info('Finding last processed email...');
   
   // Get the last email from database
   const { data: lastEmail, error } = await supabase
@@ -20,7 +20,7 @@ async function reprocessLastEmail() {
     .single();
     
   if (error || !lastEmail) {
-    console.error('Failed to get last email:', error);
+    logger.error('Failed to get last email:', error);
     return;
   }
   
@@ -47,7 +47,7 @@ async function reprocessLastEmail() {
   );
   
   if (!targetThread) {
-    console.log('Thread not found in AgentMail');
+    logger.info('Thread not found in AgentMail');
     return;
   }
   
@@ -72,7 +72,7 @@ async function reprocessLastEmail() {
     console.log('Found attachment:', attachment.filename, '(' + (attachment.size / 1024 / 1024).toFixed(2) + ' MB)');
     
     // Download the attachment
-    console.log('Downloading attachment...');
+    logger.info('Downloading attachment...');
     const attachmentData = await fetchAttachment(
       INBOX_ID,
       targetThread.thread_id,
@@ -82,7 +82,7 @@ async function reprocessLastEmail() {
     const buffer = attachmentData.buffer;
     
     // Process with updated Mistral OCR
-    console.log('\n=== Reprocessing with Updated Mistral OCR ===');
+    logger.info('\n=== Reprocessing with Updated Mistral OCR ===');
     
     const result = await processWithMistralOCR(buffer, attachment.filename);
     
@@ -90,18 +90,18 @@ async function reprocessLastEmail() {
     if (result.rawText) {
       await import('fs/promises').then(async fs => {
         await fs.default.writeFile('rentokil_ocr_text.txt', result.rawText);
-        console.log('Saved OCR text to rentokil_ocr_text.txt');
+        logger.info('Saved OCR text to rentokil_ocr_text.txt');
       });
     }
     
-    console.log('\nResult summary:');
+    logger.info('\nResult summary:');
     console.log('Success:', result.success);
     console.log('Invoices found:', result.invoices?.length || 0);
     
     if (result.invoices && result.invoices.length > 0) {
-      console.log('\n📊 Invoice details with NEW prompts:');
+      logger.info('\n📊 Invoice details with NEW prompts:');
       result.invoices.forEach((inv, i) => {
-        console.log(`\nInvoice ${i + 1}:`);
+        logger.info(`\nInvoice ${i + 1}:`);
         console.log('  Vendor:', inv.vendor_name || inv.vendor || 'MISSING');
         console.log('  Invoice #:', inv.invoice_number || 'MISSING');
         console.log('  Total:', inv.total_amount || inv.total || 'MISSING');
@@ -114,15 +114,15 @@ async function reprocessLastEmail() {
         
         // Check if we found the bank account this time
         if (inv.bank_account_number && inv.bank_account_number !== 'NOTFOUND') {
-          console.log('  ✅ SUCCESS: Found bank account number!');
+          logger.info('  ✅ SUCCESS: Found bank account number!');
         } else if (!lastEmail.account_number && inv.bank_account_number === 'NOTFOUND') {
-          console.log('  ⚠️ Still no bank account found - may not be present in document');
+          logger.info('  ⚠️ Still no bank account found - may not be present in document');
         }
       });
       
       // Update the database with new results if we found bank account
       if (result.invoices[0]?.bank_account_number && result.invoices[0].bank_account_number !== 'NOTFOUND') {
-        console.log('\n📝 Updating database with new bank account information...');
+        logger.info('\n📝 Updating database with new bank account information...');
         
         const { error: updateError } = await supabase
           .from('processed_emails')
@@ -138,12 +138,12 @@ async function reprocessLastEmail() {
         if (updateError) {
           console.error('Failed to update database:', updateError);
         } else {
-          console.log('✅ Database updated successfully!');
+          logger.info('✅ Database updated successfully!');
         }
       }
     }
   } else {
-    console.log('No attachments found in thread');
+    logger.info('No attachments found in thread');
   }
 }
 

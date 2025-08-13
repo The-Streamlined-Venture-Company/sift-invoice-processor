@@ -19,7 +19,7 @@ async function fetchAttachmentFromAgentMail(threadId, attachmentId) {
   
   const url = `https://api.agentmail.to/inboxes/${inbox}/threads/${threadId}/attachments/${attachmentId}`;
   
-  console.log(`Fetching attachment from: ${url}`);
+  logger.info(`Fetching attachment from: ${url}`);
   
   const response = await fetch(url, {
     headers: {
@@ -37,7 +37,7 @@ async function fetchAttachmentFromAgentMail(threadId, attachmentId) {
 }
 
 async function reprocessEmail() {
-  console.log('🔄 Starting reprocessing of Erbay invoice...\n');
+  logger.info('🔄 Starting reprocessing of Erbay invoice...\n');
   
   // Get the failed email
   const { data: email, error } = await supabase
@@ -47,7 +47,7 @@ async function reprocessEmail() {
     .single();
   
   if (error || !email) {
-    console.error('❌ Could not find email:', error);
+    logger.error('❌ Could not find email:', error);
     return;
   }
   
@@ -61,7 +61,7 @@ async function reprocessEmail() {
   const inboxEmail = process.env.AGENTMAIL_INBOX || 'siftmail';
   const inbox = inboxEmail.includes('@') ? inboxEmail.split('@')[0] : inboxEmail;
   
-  console.log('\n🔍 Searching for email in AgentMail...');
+  logger.info('\n🔍 Searching for email in AgentMail...');
   
   // Search for the email by subject
   const searchUrl = `https://api.agentmail.to/inboxes/${inbox}/threads`;
@@ -77,7 +77,7 @@ async function reprocessEmail() {
   }
   
   const threads = await searchResponse.json();
-  console.log(`📬 Found ${threads.data?.length || 0} threads in inbox`);
+  logger.info(`📬 Found ${threads.data?.length || 0} threads in inbox`);
   
   // Find the Erbay email
   const erbayThread = threads.data?.find(t => 
@@ -86,7 +86,7 @@ async function reprocessEmail() {
   );
   
   if (!erbayThread) {
-    console.error('❌ Could not find Erbay email in AgentMail');
+    logger.error('❌ Could not find Erbay email in AgentMail');
     console.log('Available subjects:', threads.data?.map(t => t.subject).slice(0, 5));
     return;
   }
@@ -111,7 +111,7 @@ async function reprocessEmail() {
   const message = threadData.messages?.[0];
   
   if (!message) {
-    console.error('❌ No messages in thread');
+    logger.error('❌ No messages in thread');
     return;
   }
   
@@ -119,24 +119,24 @@ async function reprocessEmail() {
   
   if (message.attachments?.length > 0) {
     for (const attachment of message.attachments) {
-      console.log(`  - ${attachment.filename} (${attachment.mimetype})`);
+      logger.info(`  - ${attachment.filename} (${attachment.mimetype})`);
       
       if (attachment.mimetype === 'application/pdf') {
-        console.log(`\n📄 Processing PDF: ${attachment.filename}`);
+        logger.info(`\n📄 Processing PDF: ${attachment.filename}`);
         
         // Fetch the attachment
         const buffer = await fetchAttachmentFromAgentMail(erbayThread.id, attachment.id);
-        console.log(`   Downloaded: ${buffer.length} bytes`);
+        logger.info(`   Downloaded: ${buffer.length} bytes`);
         
         // Extract invoice data
-        console.log('   Extracting invoice data with AI...');
+        logger.info('   Extracting invoice data with AI...');
         const extractedData = await extractInvoiceData({
           filename: attachment.filename,
           mimetype: attachment.mimetype,
           buffer: buffer
         });
         
-        console.log('\n📊 Extracted Data:');
+        logger.info('\n📊 Extracted Data:');
         console.log('   Vendor:', extractedData.vendor);
         console.log('   Invoice #:', extractedData.invoice_number);
         console.log('   Date:', extractedData.date);
@@ -166,15 +166,15 @@ async function reprocessEmail() {
         if (updateError) {
           console.error('❌ Failed to update database:', updateError);
         } else {
-          console.log('\n✅ Successfully reprocessed and updated email!');
-          console.log(`   Status: ${extractedData.confidence >= 85 ? 'completed' : 'low_confidence'}`);
+          logger.info('\n✅ Successfully reprocessed and updated email!');
+          logger.info(`   Status: ${extractedData.confidence >= 85 ? 'completed' : 'low_confidence'}`);
         }
         
         break; // Process only the first PDF
       }
     }
   } else {
-    console.log('❌ No attachments found in email');
+    logger.info('❌ No attachments found in email');
   }
 }
 

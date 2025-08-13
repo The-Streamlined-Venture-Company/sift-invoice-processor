@@ -552,12 +552,12 @@ export async function testExport(testData: any): Promise<void> {
   const config = Config.get('googleSheets');
   
   if (!config.testSpreadsheetId) {
-    console.log('❌ No test spreadsheet ID configured');
-    console.log('   Set GOOGLE_SHEETS_TEST_ID in .env');
+    logger.info('❌ No test spreadsheet ID configured');
+    logger.info('   Set GOOGLE_SHEETS_TEST_ID in .env');
     return;
   }
 
-  console.log('🧪 Testing Google Sheets export...');
+  logger.info('🧪 Testing Google Sheets export...');
   
   const result = await addToGoogleSheet(
     config.testSpreadsheetId,
@@ -565,13 +565,13 @@ export async function testExport(testData: any): Promise<void> {
   );
 
   if (result.success) {
-    console.log('✅ Test successful!');
-    console.log(`   Updated range: ${result.updatedRange}`);
-    console.log(`   Rows added: ${result.updatedRows}`);
+    logger.info('✅ Test successful!');
+    logger.info(`   Updated range: ${result.updatedRange}`);
+    logger.info(`   Rows added: ${result.updatedRows}`);
   } else if (result.skipped) {
-    console.log('⏭️  Test skipped:', result.message);
+    logger.info('⏭️  Test skipped:', { message: result.message });
   } else {
-    console.log('❌ Test failed:', result.error);
+    logger.error('❌ Test failed:', result.error as Error);
   }
 }
 

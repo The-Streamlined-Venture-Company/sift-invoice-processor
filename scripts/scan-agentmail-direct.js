@@ -14,7 +14,7 @@ const AGENTMAIL_API_KEY = process.env.AGENTMAIL_API_KEY;
 const AGENTMAIL_INBOX = 'siftmail@agentmail.to';
 
 async function scanAgentMail() {
-  console.log('🔍 Scanning AgentMail for all email patterns...\n');
+  logger.info('🔍 Scanning AgentMail for all email patterns...\n');
   
   try {
     // Get all threads from AgentMail
@@ -35,7 +35,7 @@ async function scanAgentMail() {
     const data = await response.json();
     const threads = data.threads || [];
     
-    console.log(`Found ${threads.length} threads in AgentMail\n`);
+    logger.info(`Found ${threads.length} threads in AgentMail\n`);
     
     // Check which ones are already processed
     const { data: processedEmails } = await supabase
@@ -125,41 +125,41 @@ async function scanAgentMail() {
     
     // Report findings
     console.log('=' .repeat(60));
-    console.log('AGENTMAIL SCAN RESULTS');
+    logger.info('AGENTMAIL SCAN RESULTS');
     console.log('=' .repeat(60));
     
-    console.log(`\n❌ UNPROCESSED EMAILS: ${patterns.unprocessed.length}`);
+    logger.info(`\n❌ UNPROCESSED EMAILS: ${patterns.unprocessed.length}`);
     if (patterns.unprocessed.length > 0) {
       patterns.unprocessed.slice(0, 5).forEach(e => {
-        console.log(`   ID: ${e.id}`);
-        console.log(`   Subject: ${e.subject}`);
-        console.log(`   Attachments: ${e.attachmentCount}`);
-        console.log(`   Date: ${e.date}`);
+        logger.info(`   ID: ${e.id}`);
+        logger.info(`   Subject: ${e.subject}`);
+        logger.info(`   Attachments: ${e.attachmentCount}`);
+        logger.info(`   Date: ${e.date}`);
         console.log();
       });
     }
     
-    console.log(`\n📑 MULTIPLE PDFs: ${patterns.multiplePDFs.length}`);
+    logger.info(`\n📑 MULTIPLE PDFs: ${patterns.multiplePDFs.length}`);
     patterns.multiplePDFs.forEach(e => {
-      console.log(`   ${e.processed ? '✅' : '❌'} ${e.subject} (${e.pdfCount} PDFs)`);
+      logger.info(`   ${e.processed ? '✅' : '❌'} ${e.subject} (${e.pdfCount} PDFs)`);
     });
     
-    console.log(`\n📦 ZIP FILES: ${patterns.zipFiles.length}`);
+    logger.info(`\n📦 ZIP FILES: ${patterns.zipFiles.length}`);
     patterns.zipFiles.forEach(e => {
-      console.log(`   ${e.processed ? '✅' : '❌'} ${e.subject}`);
-      console.log(`      Files: ${e.zipFiles.join(', ')}`);
+      logger.info(`   ${e.processed ? '✅' : '❌'} ${e.subject}`);
+      logger.info(`      Files: ${e.zipFiles.join(', ')}`);
     });
     
-    console.log(`\n🎨 MIXED FILE TYPES: ${patterns.mixedTypes.length}`);
+    logger.info(`\n🎨 MIXED FILE TYPES: ${patterns.mixedTypes.length}`);
     patterns.mixedTypes.forEach(e => {
-      console.log(`   ${e.processed ? '✅' : '❌'} ${e.subject}`);
-      console.log(`      PDF: ${e.types.pdf}, Image: ${e.types.image}`);
+      logger.info(`   ${e.processed ? '✅' : '❌'} ${e.subject}`);
+      logger.info(`      PDF: ${e.types.pdf}, Image: ${e.types.image}`);
     });
     
     return patterns;
     
   } catch (error) {
-    console.error('Error scanning AgentMail:', error);
+    logger.error('Error scanning AgentMail:', error);
   }
 }
 

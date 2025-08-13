@@ -6,7 +6,7 @@ dotenv.config();
 const supabaseUrl = process.env.SUPABASE_URL;
 const supabaseServiceKey = process.env.SUPABASE_SERVICE_KEY;
 
-console.log('🚀 Creating SQL execution function in Supabase');
+logger.info('🚀 Creating SQL execution function in Supabase');
 
 const supabase = createClient(supabaseUrl, supabaseServiceKey, {
   auth: {
@@ -20,7 +20,7 @@ async function createAndExecuteSQL() {
     // Since we can't execute raw SQL through the REST API directly,
     // let's try to create the tables one by one using the Data API
     
-    console.log('🔧 Attempting to create tables using Data API...');
+    logger.info('🔧 Attempting to create tables using Data API...');
     
     // First, let's check if we can create a simple function
     const createFunctionSQL = `
@@ -39,7 +39,7 @@ async function createAndExecuteSQL() {
     `;
     
     // Try to use a different approach - check what functions exist
-    console.log('🔍 Checking available RPC functions...');
+    logger.info('🔍 Checking available RPC functions...');
     
     // Let's try creating tables manually in SQL editor style
     const sqlStatements = [
@@ -76,9 +76,9 @@ async function createAndExecuteSQL() {
     
     // Since direct SQL execution is not available through the REST API,
     // let's create a script that can be copy-pasted into the SQL editor
-    console.log('\n📋 Since direct SQL execution through REST API is not available,');
-    console.log('please execute the following SQL in your Supabase SQL Editor:');
-    console.log('👉 https://supabase.com/dashboard/project/aezscqqitpruxopmzepb/sql');
+    logger.info('\n📋 Since direct SQL execution through REST API is not available,');
+    logger.info('please execute the following SQL in your Supabase SQL Editor:');
+    logger.info('👉 https://supabase.com/dashboard/project/aezscqqitpruxopmzepb/sql');
     console.log('\n' + '='.repeat(80));
     
     const fullSQL = `
@@ -145,12 +145,12 @@ SELECT COUNT(*) as processed_emails_count FROM processed_emails;
     await testExistingTables();
     
   } catch (error) {
-    console.error('❌ Error:', error);
+    logger.error('❌ Error:', error);
   }
 }
 
 async function testExistingTables() {
-  console.log('\n🔍 Testing if tables already exist...');
+  logger.info('\n🔍 Testing if tables already exist...');
   
   const tests = ['clients', 'processed_emails'];
   
@@ -163,21 +163,21 @@ async function testExistingTables() {
       
       if (error) {
         if (error.message.includes('does not exist') || error.message.includes('schema cache')) {
-          console.log(`⚪ ${tableName} table does not exist yet`);
+          logger.info(`⚪ ${tableName} table does not exist yet`);
         } else {
-          console.log(`❌ ${tableName} table error: ${error.message}`);
+          logger.info(`❌ ${tableName} table error: ${error.message}`);
         }
       } else {
-        console.log(`✅ ${tableName} table exists and is accessible`);
+        logger.info(`✅ ${tableName} table exists and is accessible`);
         
         if (tableName === 'clients' && data && data.length > 0) {
-          console.log(`   📧 Found ${data.length} client(s)`);
-          console.log(`   📧 Test client: ${data[0].email}`);
-          console.log(`   📬 AgentMail inbox: ${data[0].agentmail_inbox}`);
+          logger.info(`   📧 Found ${data.length} client(s)`);
+          logger.info(`   📧 Test client: ${data[0].email}`);
+          logger.info(`   📬 AgentMail inbox: ${data[0].agentmail_inbox}`);
         }
       }
     } catch (error) {
-      console.log(`❌ ${tableName} table test failed: ${error.message}`);
+      logger.info(`❌ ${tableName} table test failed: ${error.message}`);
     }
   }
 }

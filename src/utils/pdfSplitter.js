@@ -12,7 +12,7 @@ export async function splitPDFIntoChunks(pdfBuffer, maxPagesPerChunk = 25) {
     const pdfDoc = await PDFDocument.load(pdfBuffer);
     const totalPages = pdfDoc.getPageCount();
     
-    console.log(`📄 PDF has ${totalPages} pages`);
+    logger.info(`📄 PDF has ${totalPages} pages`);
     
     // If PDF is small enough, return as is
     if (totalPages <= maxPagesPerChunk) {
@@ -27,7 +27,7 @@ export async function splitPDFIntoChunks(pdfBuffer, maxPagesPerChunk = 25) {
     
     // Calculate number of chunks needed
     const numChunks = Math.ceil(totalPages / maxPagesPerChunk);
-    console.log(`📊 Splitting into ${numChunks} chunks of max ${maxPagesPerChunk} pages each`);
+    logger.info(`📊 Splitting into ${numChunks} chunks of max ${maxPagesPerChunk} pages each`);
     
     const chunks = [];
     
@@ -57,12 +57,12 @@ export async function splitPDFIntoChunks(pdfBuffer, maxPagesPerChunk = 25) {
         totalChunks: numChunks
       });
       
-      console.log(`   ✅ Chunk ${i + 1}/${numChunks}: Pages ${startPage + 1}-${endPage}`);
+      logger.info(`   ✅ Chunk ${i + 1}/${numChunks}: Pages ${startPage + 1}-${endPage}`);
     }
     
     return chunks;
   } catch (error) {
-    console.error('Error splitting PDF:', error);
+    logger.error('Error splitting PDF:', error);
     // If splitting fails, return the original
     return [{
       buffer: pdfBuffer,
@@ -86,7 +86,7 @@ export async function shouldSplitPDF(pdfBuffer, threshold = 25) {
     const pageCount = pdfDoc.getPageCount();
     return pageCount > threshold;
   } catch (error) {
-    console.error('Error checking PDF:', error);
+    logger.error('Error checking PDF:', error);
     return false;
   }
 }

@@ -48,7 +48,7 @@ router.get('/', authenticateUser, async (
     const { data: logs, error } = await query;
     
     if (error) {
-      console.error('Database error:', error);
+      logger.error('Database error:', error);
       throw new Error('Failed to fetch logs');
     }
     
@@ -57,7 +57,7 @@ router.get('/', authenticateUser, async (
       logs: logs || []
     });
   } catch (error) {
-    console.error('Error fetching logs:', error);
+    logger.error('Error fetching logs:', error);
     res.status(500).json({
       success: false,
       error: error instanceof Error ? error.message : 'Failed to fetch logs'
@@ -84,7 +84,7 @@ router.get('/email/:emailId', authenticateUser, async (
       .order('created_at', { ascending: true });
     
     if (error) {
-      console.error('Database error:', error);
+      logger.error('Database error:', error);
       throw new Error('Failed to fetch email logs');
     }
     
@@ -93,7 +93,7 @@ router.get('/email/:emailId', authenticateUser, async (
       logs: logs || []
     });
   } catch (error) {
-    console.error('Error fetching email logs:', error);
+    logger.error('Error fetching email logs:', error);
     res.status(500).json({
       success: false,
       error: error instanceof Error ? error.message : 'Failed to fetch email logs'
@@ -175,7 +175,7 @@ router.get('/stream/:emailId', async (
     });
     
   } catch (error) {
-    console.error('Error setting up log stream:', error);
+    logger.error('Error setting up log stream:', error);
     const errorEvent: LogStreamEvent = {
       type: 'error',
       error: 'Failed to set up log stream'
@@ -206,7 +206,7 @@ router.delete('/old', authenticateUser, async (
       .select('*', { count: 'exact', head: true });
     
     if (error) {
-      console.error('Database error:', error);
+      logger.error('Database error:', error);
       throw new Error('Failed to delete old logs');
     }
     
@@ -215,7 +215,7 @@ router.delete('/old', authenticateUser, async (
       message: `Deleted ${count || 0} old log entries`
     });
   } catch (error) {
-    console.error('Error deleting old logs:', error);
+    logger.error('Error deleting old logs:', error);
     res.status(500).json({
       success: false,
       error: error instanceof Error ? error.message : 'Failed to delete old logs'

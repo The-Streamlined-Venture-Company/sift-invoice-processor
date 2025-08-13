@@ -11,9 +11,9 @@ const WEBHOOK_SECRET = process.env.AGENTMAIL_WEBHOOK_SECRET || 'whsec_/W2YOtkyXm
 
 async function updateWebhook(webhookUrl) {
   try {
-    console.log('🔧 Updating AgentMail webhook...');
-    console.log(`📍 Webhook ID: ${WEBHOOK_ID}`);
-    console.log(`📍 New URL: ${webhookUrl}`);
+    logger.info('🔧 Updating AgentMail webhook...');
+    logger.info(`📍 Webhook ID: ${WEBHOOK_ID}`);
+    logger.info(`📍 New URL: ${webhookUrl}`);
     
     // Update existing webhook
     const response = await fetch(`https://api.agentmail.to/v0/webhooks/${WEBHOOK_ID}`, {
@@ -29,19 +29,19 @@ async function updateWebhook(webhookUrl) {
     
     if (response.ok) {
       const data = await response.json();
-      console.log('✅ Webhook updated successfully!');
+      logger.info('✅ Webhook updated successfully!');
       console.log('Webhook details:', data);
     } else {
       const error = await response.text();
       console.error('❌ Failed to update webhook:', response.status, error);
       
       // If update fails, try to get current webhook info
-      console.log('\n📋 Attempting to get current webhook info...');
+      logger.info('\n📋 Attempting to get current webhook info...');
       await getWebhookInfo();
     }
     
   } catch (error) {
-    console.error('❌ Error updating webhook:', error);
+    logger.error('❌ Error updating webhook:', error);
   }
 }
 
@@ -61,13 +61,13 @@ async function getWebhookInfo() {
       console.error('Failed to get webhook info:', response.status, await response.text());
     }
   } catch (error) {
-    console.error('Error getting webhook info:', error);
+    logger.error('Error getting webhook info:', error);
   }
 }
 
 async function listWebhooks() {
   try {
-    console.log('\n📋 Listing all webhooks for siftmail@agentmail.to...');
+    logger.info('\n📋 Listing all webhooks for siftmail@agentmail.to...');
     
     const response = await fetch('https://api.agentmail.to/v0/webhooks', {
       method: 'GET',
@@ -83,7 +83,7 @@ async function listWebhooks() {
       console.error('Failed to list webhooks:', response.status, await response.text());
     }
   } catch (error) {
-    console.error('Error listing webhooks:', error);
+    logger.error('Error listing webhooks:', error);
   }
 }
 
@@ -94,9 +94,9 @@ const command = args[0];
 if (command === 'update') {
   const url = args[1];
   if (!url) {
-    console.error('❌ Please provide a webhook URL');
-    console.log('Usage: node update-agentmail-webhook.js update <webhook-url>');
-    console.log('Example: node update-agentmail-webhook.js update https://your-ngrok-url.ngrok-free.app/webhook/agentmail');
+    logger.error('❌ Please provide a webhook URL');
+    logger.info('Usage: node update-agentmail-webhook.js update <webhook-url>');
+    logger.info('Example: node update-agentmail-webhook.js update https://your-ngrok-url.ngrok-free.app/webhook/agentmail');
     process.exit(1);
   }
   updateWebhook(url);
@@ -105,15 +105,15 @@ if (command === 'update') {
 } else if (command === 'list') {
   listWebhooks();
 } else {
-  console.log('📚 AgentMail Webhook Manager');
+  logger.info('📚 AgentMail Webhook Manager');
   console.log('');
-  console.log('Commands:');
-  console.log('  update <url>  - Update webhook URL');
-  console.log('  info         - Get current webhook info');
-  console.log('  list         - List all webhooks');
+  logger.info('Commands:');
+  logger.info('  update <url>  - Update webhook URL');
+  logger.info('  info         - Get current webhook info');
+  logger.info('  list         - List all webhooks');
   console.log('');
-  console.log('Examples:');
-  console.log('  node scripts/update-agentmail-webhook.js update https://your-ngrok.ngrok-free.app/webhook/agentmail');
-  console.log('  node scripts/update-agentmail-webhook.js info');
-  console.log('  node scripts/update-agentmail-webhook.js list');
+  logger.info('Examples:');
+  logger.info('  node scripts/update-agentmail-webhook.js update https://your-ngrok.ngrok-free.app/webhook/agentmail');
+  logger.info('  node scripts/update-agentmail-webhook.js info');
+  logger.info('  node scripts/update-agentmail-webhook.js list');
 }

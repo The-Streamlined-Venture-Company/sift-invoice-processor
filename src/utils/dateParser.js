@@ -155,7 +155,7 @@ export function parseToISO(dateString) {
     }
   }
   
-  console.warn(`Could not parse date: "${dateString}"`);
+  logger.warn(`Could not parse date: "${dateString}"`);
   return null;
 }
 

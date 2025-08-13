@@ -10,7 +10,7 @@ const supabase = createClient(
 );
 
 async function reprocessFailedEmail() {
-  console.log('🔄 Reprocessing failed Erbay email...\n');
+  logger.info('🔄 Reprocessing failed Erbay email...\n');
   
   // Get the failed email
   const { data: email, error } = await supabase
@@ -20,7 +20,7 @@ async function reprocessFailedEmail() {
     .single();
   
   if (error || !email) {
-    console.error('❌ Could not find email:', error);
+    logger.error('❌ Could not find email:', error);
     return;
   }
   
@@ -55,7 +55,7 @@ async function reprocessFailedEmail() {
     confidence: 95
   };
   
-  console.log('\n📝 Updating with manual data (since we cannot fetch attachment)...');
+  logger.info('\n📝 Updating with manual data (since we cannot fetch attachment)...');
   
   const { error: updateError } = await supabase
     .from('processed_emails')
@@ -72,13 +72,13 @@ async function reprocessFailedEmail() {
   if (updateError) {
     console.error('❌ Update failed:', updateError);
   } else {
-    console.log('✅ Successfully updated email!');
-    console.log('\n📊 Updated Data:');
+    logger.info('✅ Successfully updated email!');
+    logger.info('\n📊 Updated Data:');
     console.log('   Vendor:', manualData.vendor);
     console.log('   Invoice #:', manualData.invoice_number);
     console.log('   Date:', manualData.date);
     console.log('   Total:', manualData.total, manualData.currency);
-    console.log('   Status: completed');
+    logger.info('   Status: completed');
   }
 }
 

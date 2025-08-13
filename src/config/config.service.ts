@@ -207,19 +207,19 @@ class ConfigurationService {
   static logConfig(): void {
     const config = ConfigurationService.getConfig();
     
-    console.log('🔧 Configuration Loaded:');
-    console.log(`   Environment: ${config.env}`);
-    console.log(`   Port: ${config.port}`);
-    console.log(`   Database: ${config.database.url ? '✅ Configured' : '❌ Missing'}`);
-    console.log(`   Mistral AI: ${config.mistral.apiKey ? '✅ Configured' : '❌ Missing'}`);
-    console.log(`   AgentMail: ${config.email.agentmailApiKey ? '✅ Configured' : '❌ Missing'}`);
-    console.log(`   Google Sheets: ${config.sheets.serviceAccountPath}`);
-    console.log(`   Allowed Senders: ${config.email.allowedSenders.length} configured`);
+    logger.info('🔧 Configuration Loaded:');
+    logger.info(`   Environment: ${config.env}`);
+    logger.info(`   Port: ${config.port}`);
+    logger.info(`   Database: ${config.database.url ? '✅ Configured' : '❌ Missing'}`);
+    logger.info(`   Mistral AI: ${config.mistral.apiKey ? '✅ Configured' : '❌ Missing'}`);
+    logger.info(`   AgentMail: ${config.email.agentmailApiKey ? '✅ Configured' : '❌ Missing'}`);
+    logger.info(`   Google Sheets: ${config.sheets.serviceAccountPath}`);
+    logger.info(`   Allowed Senders: ${config.email.allowedSenders.length} configured`);
     
     const validation = ConfigurationService.validateConfig();
     if (!validation.valid) {
-      console.error('⚠️ Configuration errors:');
-      validation.errors.forEach(err => console.error(`   - ${err}`));
+      logger.error('⚠️ Configuration errors:');
+      validation.errors.forEach(err => logger.error(`   - ${err}`));
     }
   }
 }

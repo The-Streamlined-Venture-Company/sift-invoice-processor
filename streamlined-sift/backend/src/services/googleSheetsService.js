@@ -28,7 +28,7 @@ const initializeAuth = async () => {
 
     return authClient;
   } catch (error) {
-    console.error('Error initializing Google auth:', error);
+    logger.error('Error initializing Google auth:', error);
     throw error;
   }
 };
@@ -129,7 +129,7 @@ export const addToGoogleSheet = async (spreadsheetId, invoiceData, sheetSettings
       updatedRows: response.data.updates.updatedRows
     };
   } catch (error) {
-    console.error('Error adding to Google Sheet:', error);
+    logger.error('Error adding to Google Sheet:', error);
     throw error;
   }
 };
@@ -183,7 +183,7 @@ export const createClientSpreadsheet = async (clientName) => {
       spreadsheetUrl: response.data.spreadsheetUrl
     };
   } catch (error) {
-    console.error('Error creating spreadsheet:', error);
+    logger.error('Error creating spreadsheet:', error);
     throw error;
   }
 };

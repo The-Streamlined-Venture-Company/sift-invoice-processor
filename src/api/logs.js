@@ -28,7 +28,7 @@ router.get('/', authenticateUser, async (req, res) => {
       logs: logs || []
     });
   } catch (error) {
-    console.error('Error fetching logs:', error);
+    logger.error('Error fetching logs:', error);
     res.status(500).json({
       success: false,
       error: error.message

@@ -13,24 +13,24 @@ const supabase = createClient(
   process.env.SUPABASE_SERVICE_KEY
 );
 
-console.log('🔥 COMPLETE SYSTEM RESET STARTING...\n');
+logger.info('🔥 COMPLETE SYSTEM RESET STARTING...\n');
 
 // Step 1: Kill all running processes
 async function killAllProcesses() {
-  console.log('🛑 Step 1: Killing all server and monitor processes...');
+  logger.info('🛑 Step 1: Killing all server and monitor processes...');
   try {
     await execAsync('pkill -f "server.js" 2>/dev/null || true');
     await execAsync('pkill -f "smart-email-monitor.js" 2>/dev/null || true');
     await execAsync('pkill -f "nodemon" 2>/dev/null || true');
-    console.log('   ✅ All processes killed\n');
+    logger.info('   ✅ All processes killed\n');
   } catch (error) {
-    console.log('   ⚠️ Some processes may not have been running\n');
+    logger.info('   ⚠️ Some processes may not have been running\n');
   }
 }
 
 // Step 2: Delete all database records
 async function deleteAllDatabaseRecords() {
-  console.log('🗑️ Step 2: Deleting ALL database records...');
+  logger.info('🗑️ Step 2: Deleting ALL database records...');
   
   try {
     // Delete in correct order due to foreign key constraints
@@ -50,12 +50,12 @@ async function deleteAllDatabaseRecords() {
       if (error) {
         console.log(`   ⚠️ Error deleting ${table}:`, error.message);
       } else {
-        console.log(`   ✅ Deleted all records from ${table}`);
+        logger.info(`   ✅ Deleted all records from ${table}`);
       }
     }
     
     // Recreate the client
-    console.log('\n   🔄 Recreating client record...');
+    logger.info('\n   🔄 Recreating client record...');
     const { data: newClient, error: clientError } = await supabase
       .from('clients')
       .insert({
@@ -90,11 +90,11 @@ async function deleteAllDatabaseRecords() {
         });
       
       if (!aiError) {
-        console.log('   ✅ AI config created');
+        logger.info('   ✅ AI config created');
       }
     }
   } catch (error) {
-    console.error('   ❌ Database error:', error);
+    logger.error('   ❌ Database error:', error);
   }
   
   console.log();
@@ -102,7 +102,7 @@ async function deleteAllDatabaseRecords() {
 
 // Step 3: Delete all AgentMail emails (using threads endpoint)
 async function deleteAllAgentMailEmails() {
-  console.log('📧 Step 3: Deleting ALL emails from AgentMail...');
+  logger.info('📧 Step 3: Deleting ALL emails from AgentMail...');
   
   try {
     // First try to get threads
@@ -116,7 +116,7 @@ async function deleteAllAgentMailEmails() {
       const threads = await threadsResponse.json();
       
       if (Array.isArray(threads) && threads.length > 0) {
-        console.log(`   Found ${threads.length} threads to delete`);
+        logger.info(`   Found ${threads.length} threads to delete`);
         
         for (const thread of threads) {
           const threadId = thread.thread_id || thread.id;
@@ -141,7 +141,7 @@ async function deleteAllAgentMailEmails() {
               });
               
               if (deleteResponse.ok) {
-                console.log(`   ✅ Deleted message: ${message.subject || messageId}`);
+                logger.info(`   ✅ Deleted message: ${message.subject || messageId}`);
               }
             }
           }
@@ -155,11 +155,11 @@ async function deleteAllAgentMailEmails() {
           });
           
           if (deleteThreadResponse.ok) {
-            console.log(`   ✅ Deleted thread: ${threadId}`);
+            logger.info(`   ✅ Deleted thread: ${threadId}`);
           }
         }
       } else {
-        console.log('   ✅ No threads found in AgentMail');
+        logger.info('   ✅ No threads found in AgentMail');
       }
     }
     
@@ -175,7 +175,7 @@ async function deleteAllAgentMailEmails() {
       const emails = Array.isArray(emailsData) ? emailsData : (emailsData.emails || []);
       
       if (emails.length > 0) {
-        console.log(`   Found ${emails.length} additional emails to delete`);
+        logger.info(`   Found ${emails.length} additional emails to delete`);
         
         for (const email of emails) {
           const messageId = email.message_id || email.id;
@@ -187,13 +187,13 @@ async function deleteAllAgentMailEmails() {
           });
           
           if (deleteResponse.ok) {
-            console.log(`   ✅ Deleted email: ${email.subject || messageId}`);
+            logger.info(`   ✅ Deleted email: ${email.subject || messageId}`);
           }
         }
       }
     }
     
-    console.log('   ✅ AgentMail inbox cleared\n');
+    logger.info('   ✅ AgentMail inbox cleared\n');
   } catch (error) {
     console.error('   ❌ Error clearing AgentMail:', error.message);
     console.log();
@@ -202,18 +202,18 @@ async function deleteAllAgentMailEmails() {
 
 // Step 4: Clear all log files
 async function clearLogFiles() {
-  console.log('📝 Step 4: Clearing all log files...');
+  logger.info('📝 Step 4: Clearing all log files...');
   try {
     await execAsync('rm -f /tmp/server.log /tmp/monitor.log /tmp/fresh-monitor.log 2>/dev/null || true');
-    console.log('   ✅ Log files cleared\n');
+    logger.info('   ✅ Log files cleared\n');
   } catch (error) {
-    console.log('   ⚠️ Some log files may not have existed\n');
+    logger.info('   ⚠️ Some log files may not have existed\n');
   }
 }
 
 // Step 5: Verify everything is clean
 async function verifyClean() {
-  console.log('✅ Step 5: Verifying everything is clean...');
+  logger.info('✅ Step 5: Verifying everything is clean...');
   
   let allClean = true;
   
@@ -223,10 +223,10 @@ async function verifyClean() {
     .select('id');
   
   if (emails && emails.length > 0) {
-    console.log(`   ⚠️ Found ${emails.length} emails still in database`);
+    logger.info(`   ⚠️ Found ${emails.length} emails still in database`);
     allClean = false;
   } else {
-    console.log('   ✅ Database is clean');
+    logger.info('   ✅ Database is clean');
   }
   
   // Check AgentMail
@@ -240,14 +240,14 @@ async function verifyClean() {
     if (response.ok) {
       const threads = await response.json();
       if (Array.isArray(threads) && threads.length > 0) {
-        console.log(`   ⚠️ Found ${threads.length} threads still in AgentMail`);
+        logger.info(`   ⚠️ Found ${threads.length} threads still in AgentMail`);
         allClean = false;
       } else {
-        console.log('   ✅ AgentMail is clean');
+        logger.info('   ✅ AgentMail is clean');
       }
     }
   } catch (error) {
-    console.log('   ⚠️ Could not verify AgentMail status');
+    logger.info('   ⚠️ Could not verify AgentMail status');
   }
   
   // Check for running processes
@@ -255,26 +255,26 @@ async function verifyClean() {
     const { stdout } = await execAsync('ps aux | grep -E "(server.js|smart-email-monitor)" | grep -v grep | wc -l');
     const processCount = parseInt(stdout.trim());
     if (processCount > 0) {
-      console.log(`   ⚠️ Found ${processCount} processes still running`);
+      logger.info(`   ⚠️ Found ${processCount} processes still running`);
       allClean = false;
     } else {
-      console.log('   ✅ No processes running');
+      logger.info('   ✅ No processes running');
     }
   } catch (error) {
-    console.log('   ✅ No processes running');
+    logger.info('   ✅ No processes running');
   }
   
   console.log();
   
   if (allClean) {
-    console.log('🎉 SYSTEM COMPLETELY RESET AND CLEAN!');
-    console.log('\nYou can now:');
-    console.log('1. Run: npm run dev');
-    console.log('2. Run: node scripts/smart-email-monitor.js');
-    console.log('3. Send fresh test emails to siftmail@agentmail.to\n');
+    logger.info('🎉 SYSTEM COMPLETELY RESET AND CLEAN!');
+    logger.info('\nYou can now:');
+    logger.info('1. Run: npm run dev');
+    logger.info('2. Run: node scripts/smart-email-monitor.js');
+    logger.info('3. Send fresh test emails to siftmail@agentmail.to\n');
   } else {
-    console.log('⚠️ SOME ITEMS MAY STILL NEED CLEANUP');
-    console.log('Run this script again or manually check the items above.\n');
+    logger.info('⚠️ SOME ITEMS MAY STILL NEED CLEANUP');
+    logger.info('Run this script again or manually check the items above.\n');
   }
 }
 

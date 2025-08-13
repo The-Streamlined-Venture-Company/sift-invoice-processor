@@ -14,7 +14,7 @@ const supabase = createClient(
 
 async function runMigration() {
   try {
-    console.log('🔄 Running migration 004_add_accounting_fields.sql...\n');
+    logger.info('🔄 Running migration 004_add_accounting_fields.sql...\n');
     
     const migrationPath = path.join(process.cwd(), 'supabase/migrations/004_add_accounting_fields.sql');
     const sql = fs.readFileSync(migrationPath, 'utf8');
@@ -27,30 +27,30 @@ async function runMigration() {
         console.log('Executing:', statement.substring(0, 50) + '...');
         const { error } = await supabase.rpc('exec_sql', { query: statement + ';' });
         if (error) {
-          console.error('Error:', error);
+          logger.error('Error:', error);
         } else {
-          console.log('✅ Success');
+          logger.info('✅ Success');
         }
       }
     }
     
-    console.log('\n✨ Migration completed!');
+    logger.info('\n✨ Migration completed!');
     
     // Test the new fields
-    console.log('\n📊 Testing new fields...');
+    logger.info('\n📊 Testing new fields...');
     const { data, error } = await supabase
       .from('processed_emails')
       .select('vendor, project, account_number, bank_name, sort_code')
       .limit(5);
       
     if (error) {
-      console.log('Note: Generated columns will be available after first insert/update');
+      logger.info('Note: Generated columns will be available after first insert/update');
     } else {
       console.log('Sample data:', data);
     }
     
   } catch (error) {
-    console.error('Migration error:', error);
+    logger.error('Migration error:', error);
   }
 }
 

@@ -8,7 +8,7 @@ import AdmZip from 'adm-zip';
  * @returns {Array} Array of extracted files with their content
  */
 export function extractInvoiceFiles(zipBuffer, filename) {
-  console.log(`📦 Extracting ZIP file: ${filename}`);
+  logger.info(`📦 Extracting ZIP file: ${filename}`);
   
   try {
     const zip = new AdmZip(zipBuffer);
@@ -35,7 +35,7 @@ export function extractInvoiceFiles(zipBuffer, filename) {
       /^~\$/,               // Temporary files
     ];
     
-    console.log(`   Found ${zipEntries.length} entries in ZIP`);
+    logger.info(`   Found ${zipEntries.length} entries in ZIP`);
     
     zipEntries.forEach((zipEntry) => {
       const entryName = zipEntry.entryName;
@@ -47,7 +47,7 @@ export function extractInvoiceFiles(zipBuffer, filename) {
       
       // Skip excluded patterns
       if (excludePatterns.some(pattern => pattern.test(entryName))) {
-        console.log(`   ⏭️  Skipping: ${entryName} (system file)`);
+        logger.info(`   ⏭️  Skipping: ${entryName} (system file)`);
         return;
       }
       
@@ -83,13 +83,13 @@ export function extractInvoiceFiles(zipBuffer, filename) {
           originalPath: entryName
         });
         
-        console.log(`   ✅ Extracted: ${fileName} (${contentType}, ${data.length} bytes)`);
+        logger.info(`   ✅ Extracted: ${fileName} (${contentType}, ${data.length} bytes)`);
       } else {
-        console.log(`   ⏭️  Skipping: ${entryName} (unsupported type: ${extension})`);
+        logger.info(`   ⏭️  Skipping: ${entryName} (unsupported type: ${extension})`);
       }
     });
     
-    console.log(`📦 Extracted ${extractedFiles.length} invoice-relevant files from ZIP`);
+    logger.info(`📦 Extracted ${extractedFiles.length} invoice-relevant files from ZIP`);
     
     // Sort PDFs first (more likely to be invoices)
     extractedFiles.sort((a, b) => {
@@ -101,7 +101,7 @@ export function extractInvoiceFiles(zipBuffer, filename) {
     return extractedFiles;
     
   } catch (error) {
-    console.error(`❌ Error extracting ZIP file: ${error.message}`);
+    logger.error(`❌ Error extracting ZIP file: ${error.message}`);
     throw new Error(`Failed to extract ZIP file: ${error.message}`);
   }
 }
@@ -168,7 +168,7 @@ export function getZipInfo(zipBuffer) {
     return info;
     
   } catch (error) {
-    console.error('Error reading ZIP info:', error);
+    logger.error('Error reading ZIP info:', error);
     return null;
   }
 }

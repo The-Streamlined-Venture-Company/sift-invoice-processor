@@ -116,23 +116,23 @@ app.use((err: ErrorWithStatus, _req: Request, res: Response, _next: NextFunction
 });
 
 app.listen(PORT, async () => {
-  console.log(`🚀 Server running on port ${PORT}`);
+  logger.info(`🚀 Server running on port ${PORT}`);
   if (isDevelopment) {
-    console.log(`📱 API: http://localhost:${PORT}`);
-    console.log(`🌐 Frontend: http://localhost:5174`);
+    logger.info(`📱 API: http://localhost:${PORT}`);
+    logger.info(`🌐 Frontend: http://localhost:5174`);
     
     // Start dev polling service automatically in development
     // This will check webhooks first, only poll if webhooks are not working
     const webhookActive = await checkWebhookHealth();
     if (!webhookActive) {
-      console.log('⚠️  Webhook not active, starting development polling...');
+      logger.info('⚠️  Webhook not active, starting development polling...');
       await startDevPolling();
     } else {
-      console.log('✅ Webhook is active, polling disabled');
+      logger.info('✅ Webhook is active, polling disabled');
     }
   } else {
-    console.log(`🌐 App: http://localhost:${PORT}`);
-    console.log('🔒 Production mode - using webhooks only');
+    logger.info(`🌐 App: http://localhost:${PORT}`);
+    logger.info('🔒 Production mode - using webhooks only');
   }
 });
 

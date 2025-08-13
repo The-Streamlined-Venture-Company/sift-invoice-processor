@@ -67,7 +67,7 @@ export default function ConfigurableTable({ invoices = [] }: ConfigurableTablePr
           ...prefs.columns?.find(c => c.id === col.id)
         }));
       } catch (e) {
-        console.error('Failed to load preferences:', e);
+        logger.error('Failed to load preferences:', e);
       }
     }
     return baseColumns;
@@ -112,7 +112,7 @@ export default function ConfigurableTable({ invoices = [] }: ConfigurableTablePr
           setColumnsLoaded(true);
         }
       } catch (error) {
-        console.error('Error fetching custom fields:', error);
+        logger.error('Error fetching custom fields:', error);
         // Fall back to default columns
         setColumns(loadPreferences(defaultColumns));
         setColumnsLoaded(true);

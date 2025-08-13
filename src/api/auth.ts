@@ -85,7 +85,7 @@ router.post('/login', async (req: LoginRequest, res: Response) => {
     });
     
   } catch (error) {
-    console.error('Login error:', error);
+    logger.error('Login error:', error);
     res.status(500).json({ error: 'Login failed' });
   }
 });
@@ -127,7 +127,7 @@ router.get('/me', async (req: AuthenticatedRequest, res: Response) => {
     res.json(user);
     
   } catch (error) {
-    console.error('Get user error:', error);
+    logger.error('Get user error:', error);
     res.status(500).json({ error: 'Failed to get user' });
   }
 });

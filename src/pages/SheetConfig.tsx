@@ -54,7 +54,7 @@ function SheetConfig() {
       const { data: { user } } = await supabase.auth.getUser()
       
       if (!user) {
-        console.error('No user found')
+        logger.error('No user found')
         return
       }
       
@@ -73,7 +73,7 @@ function SheetConfig() {
         }
       }
     } catch (error) {
-      console.error('Error fetching sheet config:', error)
+      logger.error('Error fetching sheet config:', error)
     }
   }
 
@@ -112,7 +112,7 @@ function SheetConfig() {
       
       setTimeout(() => setMessage(null), 3000)
     } catch (error) {
-      console.error('Error saving sheet config:', error)
+      logger.error('Error saving sheet config:', error)
       setMessage({ type: 'error', text: 'Failed to save configuration' })
     } finally {
       setSaving(false)

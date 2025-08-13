@@ -6,8 +6,8 @@ dotenv.config();
 const supabaseUrl = process.env.SUPABASE_URL;
 const supabaseServiceKey = process.env.SUPABASE_SERVICE_KEY;
 
-console.log('🎯 Sift Database Setup - Manual SQL Execution Required');
-console.log('📍 Project ID: aezscqqitpruxopmzepb');
+logger.info('🎯 Sift Database Setup - Manual SQL Execution Required');
+logger.info('📍 Project ID: aezscqqitpruxopmzepb');
 console.log('🌐 Project URL:', supabaseUrl);
 console.log('🔑 Service Key:', supabaseServiceKey ? 'Present' : 'Missing');
 
@@ -72,7 +72,7 @@ const supabase = createClient(supabaseUrl, supabaseServiceKey, {
 });
 
 async function checkTableStatus() {
-  console.log('\n🔍 Checking current table status...');
+  logger.info('\n🔍 Checking current table status...');
   
   const tables = [
     { name: 'clients', expectedColumns: ['id', 'email', 'company_name', 'google_sheet_id', 'agentmail_inbox', 'settings'] },
@@ -90,26 +90,26 @@ async function checkTableStatus() {
       
       if (error) {
         if (error.message.includes('does not exist')) {
-          console.log(`❌ ${table.name} table: Does not exist`);
+          logger.info(`❌ ${table.name} table: Does not exist`);
           allTablesExist = false;
         } else {
-          console.log(`⚠️  ${table.name} table: ${error.message}`);
+          logger.info(`⚠️  ${table.name} table: ${error.message}`);
           allTablesExist = false;
         }
       } else {
-        console.log(`✅ ${table.name} table: Exists and accessible (${data.length} records)`);
+        logger.info(`✅ ${table.name} table: Exists and accessible (${data.length} records)`);
         
         if (table.name === 'clients' && data.length > 0) {
           const testClient = data.find(c => c.email === 'test@example.com');
           if (testClient) {
-            console.log(`   📧 Test client found: ${testClient.email} (${testClient.agentmail_inbox})`);
+            logger.info(`   📧 Test client found: ${testClient.email} (${testClient.agentmail_inbox})`);
           } else {
-            console.log(`   ℹ️  No test client found with email 'test@example.com'`);
+            logger.info(`   ℹ️  No test client found with email 'test@example.com'`);
           }
         }
       }
     } catch (error) {
-      console.log(`❌ ${table.name} verification failed: ${error.message}`);
+      logger.info(`❌ ${table.name} verification failed: ${error.message}`);
       allTablesExist = false;
     }
   }
@@ -121,29 +121,29 @@ async function main() {
   const tablesExist = await checkTableStatus();
   
   if (tablesExist) {
-    console.log('\n🎉 SUCCESS! All required tables already exist.');
-    console.log('✅ Database setup is complete.');
-    console.log('🔗 View your tables: https://supabase.com/dashboard/project/aezscqqitpruxopmzepb/editor');
+    logger.info('\n🎉 SUCCESS! All required tables already exist.');
+    logger.info('✅ Database setup is complete.');
+    logger.info('🔗 View your tables: https://supabase.com/dashboard/project/aezscqqitpruxopmzepb/editor');
   } else {
-    console.log('\n📋 MANUAL EXECUTION REQUIRED');
-    console.log('=====================================');
-    console.log('Tables need to be created manually in the Supabase SQL Editor.');
+    logger.info('\n📋 MANUAL EXECUTION REQUIRED');
+    logger.info('=====================================');
+    logger.info('Tables need to be created manually in the Supabase SQL Editor.');
     console.log('');
-    console.log('👇 FOLLOW THESE STEPS:');
-    console.log('1. Go to: https://supabase.com/dashboard/project/aezscqqitpruxopmzepb/sql');
-    console.log('2. Copy the SQL below and paste it into the SQL Editor');
+    logger.info('👇 FOLLOW THESE STEPS:');
+    logger.info('1. Go to: https://supabase.com/dashboard/project/aezscqqitpruxopmzepb/sql');
+    logger.info('2. Copy the SQL below and paste it into the SQL Editor');
     console.log('3. Click "RUN" to execute the SQL');
-    console.log('4. Run this script again to verify table creation');
+    logger.info('4. Run this script again to verify table creation');
     console.log('');
-    console.log('📋 SQL TO COPY AND EXECUTE:');
+    logger.info('📋 SQL TO COPY AND EXECUTE:');
     console.log(''.padEnd(80, '='));
     console.log(SQL_TO_EXECUTE);
     console.log(''.padEnd(80, '='));
     console.log('');
-    console.log('💡 After executing the SQL, you should see:');
+    logger.info('💡 After executing the SQL, you should see:');
     console.log('   ✓ "Tables created successfully!" message');
-    console.log('   ✓ client_count: 1');
-    console.log('   ✓ email_count: 0');
+    logger.info('   ✓ client_count: 1');
+    logger.info('   ✓ email_count: 0');
     console.log('   ✓ Test client record with email "test@example.com"');
   }
 }

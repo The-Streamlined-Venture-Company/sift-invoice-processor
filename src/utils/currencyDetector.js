@@ -208,7 +208,7 @@ export function ensureCurrency(data) {
   if (!dataCopy.currency || !normalizeCurrencyCode(dataCopy.currency)) {
     dataCopy.currency = detectCurrency(dataCopy);
     
-    console.log(`💱 Currency detection: ${dataCopy.currency} (vendor: ${dataCopy.vendor || 'unknown'})`);
+    logger.info(`💱 Currency detection: ${dataCopy.currency} (vendor: ${dataCopy.vendor || 'unknown'})`);
   }
   
   return dataCopy;

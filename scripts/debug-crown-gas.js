@@ -9,7 +9,7 @@ const API_KEY = process.env.AGENTMAIL_API_KEY;
 const INBOX_ID = 'siftmail@agentmail.to';
 
 async function debugCrownGas() {
-  console.log('🔍 Searching for Crown Gas email in AgentMail...\n');
+  logger.info('🔍 Searching for Crown Gas email in AgentMail...\n');
   
   try {
     // Get recent threads
@@ -25,14 +25,14 @@ async function debugCrownGas() {
     );
     
     if (crownGasThreads.length === 0) {
-      console.log('❌ No Crown Gas emails found in AgentMail');
+      logger.info('❌ No Crown Gas emails found in AgentMail');
       return;
     }
     
-    console.log(`Found ${crownGasThreads.length} Crown Gas thread(s)\n`);
+    logger.info(`Found ${crownGasThreads.length} Crown Gas thread(s)\n`);
     
     for (const thread of crownGasThreads) {
-      console.log('📧 Thread Details:');
+      logger.info('📧 Thread Details:');
       console.log('   Subject:', thread.subject);
       console.log('   Thread ID:', thread.thread_id);
       console.log('   Created:', thread.created_at);
@@ -50,22 +50,22 @@ async function debugCrownGas() {
       );
       
       const threadDetail = threadDetailResponse.data;
-      console.log('\n📎 Attachments in thread:');
+      logger.info('\n📎 Attachments in thread:');
       
       if (threadDetail.attachments && threadDetail.attachments.length > 0) {
         threadDetail.attachments.forEach((att, i) => {
-          console.log(`   ${i+1}. ${att.filename || 'Unknown'}`);
-          console.log(`      - Type: ${att.content_type || 'Unknown'}`);
-          console.log(`      - Size: ${att.size || 'Unknown'} bytes`);
-          console.log(`      - ID: ${att.attachment_id || att.id}`);
+          logger.info(`   ${i+1}. ${att.filename || 'Unknown'}`);
+          logger.info(`      - Type: ${att.content_type || 'Unknown'}`);
+          logger.info(`      - Size: ${att.size || 'Unknown'} bytes`);
+          logger.info(`      - ID: ${att.attachment_id || att.id}`);
         });
         
-        console.log('\n🔄 Attempting to fetch each attachment...');
+        logger.info('\n🔄 Attempting to fetch each attachment...');
         
         for (const att of threadDetail.attachments) {
           try {
             const attachmentId = att.attachment_id || att.id;
-            console.log(`\n   Fetching: ${att.filename}`);
+            logger.info(`\n   Fetching: ${att.filename}`);
             
             const attachmentResponse = await axios.get(
               `https://api.agentmail.to/v0/inboxes/${INBOX_ID}/threads/${thread.thread_id}/attachments/${attachmentId}`,
@@ -77,26 +77,26 @@ async function debugCrownGas() {
               }
             );
             
-            console.log(`   ✅ Successfully fetched (${attachmentResponse.data.byteLength} bytes)`);
+            logger.info(`   ✅ Successfully fetched (${attachmentResponse.data.byteLength} bytes)`);
           } catch (fetchError) {
-            console.log(`   ❌ Failed to fetch: ${fetchError.response?.status} ${fetchError.message}`);
+            logger.info(`   ❌ Failed to fetch: ${fetchError.response?.status} ${fetchError.message}`);
           }
         }
       } else {
-        console.log('   No attachments found in thread details');
+        logger.info('   No attachments found in thread details');
       }
       
       // Check messages in thread
       if (threadDetail.messages && threadDetail.messages.length > 0) {
-        console.log(`\n📨 Messages in thread: ${threadDetail.messages.length}`);
+        logger.info(`\n📨 Messages in thread: ${threadDetail.messages.length}`);
         threadDetail.messages.forEach((msg, i) => {
-          console.log(`   Message ${i+1}:`);
-          console.log(`      - ID: ${msg.id}`);
-          console.log(`      - Has Attachments: ${msg.has_attachments || false}`);
+          logger.info(`   Message ${i+1}:`);
+          logger.info(`      - ID: ${msg.id}`);
+          logger.info(`      - Has Attachments: ${msg.has_attachments || false}`);
           if (msg.attachments && msg.attachments.length > 0) {
-            console.log(`      - Attachments: ${msg.attachments.length}`);
+            logger.info(`      - Attachments: ${msg.attachments.length}`);
             msg.attachments.forEach(att => {
-              console.log(`         • ${att.filename} (${att.content_type})`);
+              logger.info(`         • ${att.filename} (${att.content_type})`);
             });
           }
         });

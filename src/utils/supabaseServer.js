@@ -12,7 +12,7 @@ const USE_MOCK = !supabaseServiceKey || supabaseServiceKey === 'your_service_key
 let supabase;
 
 if (USE_MOCK) {
-  console.log('⚠️  Running in mock mode - Supabase keys not configured');
+  logger.info('⚠️  Running in mock mode - Supabase keys not configured');
   
   // Create a mock Supabase client for testing
   supabase = {

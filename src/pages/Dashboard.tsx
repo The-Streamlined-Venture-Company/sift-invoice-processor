@@ -101,7 +101,7 @@ function Dashboard() {
         })
       }
     } catch (error) {
-      console.error('Error fetching emails:', error)
+      logger.error('Error fetching emails:', error)
       // If API fails, just show empty state
       setEmails([])
     } finally {
@@ -136,7 +136,7 @@ function Dashboard() {
       localStorage.removeItem('authToken')
       navigate('/login')
     } catch (error) {
-      console.error('Logout error:', error)
+      logger.error('Logout error:', error)
     }
   }
 
@@ -146,7 +146,7 @@ function Dashboard() {
       // Refresh the list
       fetchEmails()
     } catch (error) {
-      console.error('Reprocess error:', error)
+      logger.error('Reprocess error:', error)
     }
   }
 

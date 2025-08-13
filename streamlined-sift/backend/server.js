@@ -46,6 +46,6 @@ app.use((err, req, res, next) => {
 });
 
 app.listen(PORT, () => {
-  console.log(`🚀 Server running on port ${PORT}`);
-  console.log(`📧 AgentMail webhook: http://localhost:${PORT}/webhook/agentmail`);
+  logger.info(`🚀 Server running on port ${PORT}`);
+  logger.info(`📧 AgentMail webhook: http://localhost:${PORT}/webhook/agentmail`);
 });

@@ -22,7 +22,7 @@ interface MockSupabaseClient {
 let supabase: SupabaseClient | MockSupabaseClient;
 
 if (USE_MOCK) {
-  console.log('⚠️  Running in mock mode - Supabase keys not configured');
+  logger.info('⚠️  Running in mock mode - Supabase keys not configured');
   
   // Create a mock Supabase client for testing
   supabase = {
@@ -136,7 +136,7 @@ if (USE_MOCK) {
     }
   });
   
-  console.log('✅ Connected to Supabase');
+  logger.info('✅ Connected to Supabase');
 }
 
 export { supabase };

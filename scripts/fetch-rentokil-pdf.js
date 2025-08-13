@@ -8,7 +8,7 @@ dotenv.config();
 const INBOX_ID = 'siftmail@agentmail.to';
 
 async function fetchRentokilPDF() {
-  console.log('Fetching Rentokil invoice PDF...');
+  logger.info('Fetching Rentokil invoice PDF...');
   
   // Get all threads
   const response = await fetch(`https://api.agentmail.to/v0/inboxes/${INBOX_ID}/threads`, {
@@ -27,7 +27,7 @@ async function fetchRentokilPDF() {
   );
   
   if (!rentokilThread) {
-    console.log('Rentokil thread not found');
+    logger.info('Rentokil thread not found');
     return;
   }
   
@@ -60,7 +60,7 @@ async function fetchRentokilPDF() {
     // Save PDF
     const pdfPath = `rentokil_invoice.pdf`;
     await fs.writeFile(pdfPath, attachmentData.buffer);
-    console.log(`✅ Saved PDF to: ${pdfPath}`);
+    logger.info(`✅ Saved PDF to: ${pdfPath}`);
     
     return pdfPath;
   }

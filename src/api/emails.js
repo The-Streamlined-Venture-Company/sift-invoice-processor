@@ -35,7 +35,7 @@ router.get('/', authenticateUser, async (req, res) => {
       }
     });
   } catch (error) {
-    console.error('Error fetching emails:', error);
+    logger.error('Error fetching emails:', error);
     res.status(500).json({ error: 'Failed to fetch emails' });
   }
 });
@@ -56,7 +56,7 @@ router.get('/all', async (req, res) => {
       total: emails?.length || 0
     });
   } catch (error) {
-    console.error('Error fetching all emails:', error);
+    logger.error('Error fetching all emails:', error);
     res.status(500).json({ error: 'Failed to fetch emails' });
   }
 });

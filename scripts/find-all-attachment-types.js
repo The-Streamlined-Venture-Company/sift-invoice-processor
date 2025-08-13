@@ -7,7 +7,7 @@
 import { supabase } from '../src/utils/supabaseServer.js';
 
 async function findAllAttachmentTypes() {
-  console.log('🔍 Analyzing ALL emails for attachment patterns...\n');
+  logger.info('🔍 Analyzing ALL emails for attachment patterns...\n');
   
   // Get ALL emails with attachments
   const { data: emails, error } = await supabase
@@ -17,11 +17,11 @@ async function findAllAttachmentTypes() {
     .order('created_at', { ascending: false });
     
   if (error) {
-    console.error('Error:', error);
+    logger.error('Error:', error);
     return;
   }
   
-  console.log(`Found ${emails.length} emails with attachments\n`);
+  logger.info(`Found ${emails.length} emails with attachments\n`);
   
   // Categorize by attachment patterns
   const patterns = {
@@ -94,51 +94,51 @@ async function findAllAttachmentTypes() {
   
   // Report findings
   console.log('=' .repeat(60));
-  console.log('ATTACHMENT PATTERN ANALYSIS');
+  logger.info('ATTACHMENT PATTERN ANALYSIS');
   console.log('=' .repeat(60));
   
-  console.log(`\n📑 MULTIPLE PDFs: ${patterns.multiplePDFs.length}`);
+  logger.info(`\n📑 MULTIPLE PDFs: ${patterns.multiplePDFs.length}`);
   if (patterns.multiplePDFs.length > 0) {
     patterns.multiplePDFs.slice(0, 3).forEach(e => {
-      console.log(`   ID: ${e.id}`);
-      console.log(`   Subject: ${e.subject}`);
-      console.log(`   PDFs: ${e.pdfCount} - ${e.files.join(', ')}`);
+      logger.info(`   ID: ${e.id}`);
+      logger.info(`   Subject: ${e.subject}`);
+      logger.info(`   PDFs: ${e.pdfCount} - ${e.files.join(', ')}`);
       console.log();
     });
   }
   
-  console.log(`\n📦 ZIP FILES: ${patterns.zipFiles.length}`);
+  logger.info(`\n📦 ZIP FILES: ${patterns.zipFiles.length}`);
   if (patterns.zipFiles.length > 0) {
     patterns.zipFiles.slice(0, 3).forEach(e => {
-      console.log(`   ID: ${e.id}`);
-      console.log(`   Subject: ${e.subject}`);
-      console.log(`   ZIP: ${e.zipFile}`);
+      logger.info(`   ID: ${e.id}`);
+      logger.info(`   Subject: ${e.subject}`);
+      logger.info(`   ZIP: ${e.zipFile}`);
       console.log();
     });
   }
   
-  console.log(`\n🎨 MIXED FILE TYPES: ${patterns.mixedTypes.length}`);
+  logger.info(`\n🎨 MIXED FILE TYPES: ${patterns.mixedTypes.length}`);
   if (patterns.mixedTypes.length > 0) {
     patterns.mixedTypes.slice(0, 3).forEach(e => {
-      console.log(`   ID: ${e.id}`);
-      console.log(`   Subject: ${e.subject}`);
-      console.log(`   Types: PDF:${e.types.pdf}, Image:${e.types.image}, Other:${e.types.other}`);
-      console.log(`   Files: ${e.files.slice(0, 3).join(', ')}`);
+      logger.info(`   ID: ${e.id}`);
+      logger.info(`   Subject: ${e.subject}`);
+      logger.info(`   Types: PDF:${e.types.pdf}, Image:${e.types.image}, Other:${e.types.other}`);
+      logger.info(`   Files: ${e.files.slice(0, 3).join(', ')}`);
       console.log();
     });
   }
   
-  console.log(`\n🖼️ IMAGES ONLY: ${patterns.imagesOnly.length}`);
+  logger.info(`\n🖼️ IMAGES ONLY: ${patterns.imagesOnly.length}`);
   if (patterns.imagesOnly.length > 0) {
     patterns.imagesOnly.slice(0, 3).forEach(e => {
-      console.log(`   ID: ${e.id}`);
-      console.log(`   Subject: ${e.subject}`);
-      console.log(`   Images: ${e.imageCount}`);
+      logger.info(`   ID: ${e.id}`);
+      logger.info(`   Subject: ${e.subject}`);
+      logger.info(`   Images: ${e.imageCount}`);
       console.log();
     });
   }
   
-  console.log(`\n📄 SINGLE PDF: ${patterns.singlePDF.length}`);
+  logger.info(`\n📄 SINGLE PDF: ${patterns.singlePDF.length}`);
   
   return patterns;
 }

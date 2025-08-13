@@ -30,14 +30,14 @@ function Layout({ children }: LayoutProps): JSX.Element {
 
   const handleLogout = async (): Promise<void> => {
     try {
-      console.log('Attempting logout...');
+      logger.info('Attempting logout...');
       // Call api.logout() which handles token clearing
       await api.logout();
-      console.log('Logout successful, navigating to login');
+      logger.info('Logout successful, navigating to login');
       // Use window.location to force full page reload
       window.location.href = '/login';
     } catch (err) {
-      console.error('Unexpected logout error:', err);
+      logger.error('Unexpected logout error:', err);
       localStorage.clear();
       sessionStorage.clear();
       window.location.href = '/login';

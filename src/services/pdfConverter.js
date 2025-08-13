@@ -7,7 +7,7 @@ import { pdf } from 'pdf-to-img';
  */
 export async function convertPDFToImages(pdfBuffer) {
   try {
-    console.log('Converting PDF to images...');
+    logger.info('Converting PDF to images...');
     
     const images = [];
     let pageNum = 0;
@@ -27,17 +27,17 @@ export async function convertPDFToImages(pdfBuffer) {
         pageNumber: pageNum
       });
       
-      console.log(`  ✅ Converted page ${pageNum}`);
+      logger.info(`  ✅ Converted page ${pageNum}`);
       
       // Limit to first 5 pages for large PDFs
       if (pageNum >= 5) break;
     }
     
-    console.log(`✅ Successfully converted PDF to ${images.length} image(s)`);
+    logger.info(`✅ Successfully converted PDF to ${images.length} image(s)`);
     return images;
     
   } catch (error) {
-    console.error('Error converting PDF to images:', error);
+    logger.error('Error converting PDF to images:', error);
     throw error;
   }
 }

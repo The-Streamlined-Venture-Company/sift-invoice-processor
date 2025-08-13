@@ -92,7 +92,7 @@ export const extractInvoiceData = async (documentText, documentImages = [], aiCo
       raw_response: responseText
     };
   } catch (error) {
-    console.error('Error extracting invoice data:', error);
+    logger.error('Error extracting invoice data:', error);
     throw error;
   }
 };
@@ -146,7 +146,7 @@ export const processCustomDocument = async (documentText, documentType, extracti
 
     return JSON.parse(jsonMatch[0]);
   } catch (error) {
-    console.error('Error processing custom document:', error);
+    logger.error('Error processing custom document:', error);
     throw error;
   }
 };
