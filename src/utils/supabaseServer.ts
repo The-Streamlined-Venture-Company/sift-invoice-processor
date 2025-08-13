@@ -3,6 +3,9 @@ import dotenv from 'dotenv';
 
 dotenv.config();
 
+// Define logger
+const logger = (global as any).logger || console;
+
 const supabaseUrl = process.env.SUPABASE_URL || 'https://aezscqqitpruxopmzepb.supabase.co';
 const supabaseServiceKey = process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_ANON_KEY;
 

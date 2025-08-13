@@ -1,28 +1,33 @@
-import express, { Request, Response, NextFunction } from 'express';
+import express, { Express, Request, Response, NextFunction } from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import dotenv from 'dotenv';
 import rateLimit from 'express-rate-limit';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
-// import webhookRoutes from './src/api/webhook.js';
-// import clientRoutes from './src/api/clients.js';
+import webhookRoutes from './src/api/webhook.js';
+import clientRoutes from './src/api/clients.js';
 import authRoutes from './src/api/auth.js';
 import emailRoutes from './src/api/emails.js';
 import invoiceRoutes from './src/api/invoices.js';
-// import settingsRoutes from './src/api/settings.js';
+import settingsRoutes from './src/api/settings.js';
 import logsRoutes from './src/api/logs.js';
+import exportRoutes from './src/api/export.js';
 import { startDevPolling } from './src/services/devPollingService.js';
 import fetch from 'node-fetch';
 
 dotenv.config();
 
+// Define global logger
+const logger = console;
+(global as any).logger = logger;
+
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
-const app = express();
-const PORT = process.env.PORT || 3001;
-const isDevelopment = process.env.NODE_ENV !== 'production';
+const app: Express = express();
+const PORT: string | number = process.env.PORT || 3001;
+const isDevelopment: boolean = process.env.NODE_ENV !== 'production';
 
 // Rate limiting
 const limiter = rateLimit({
@@ -72,20 +77,20 @@ app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 
 // API Routes
-// app.use('/webhook', webhookRoutes);
+app.use('/webhook', webhookRoutes);
 app.use('/api/auth', limiter, authRoutes);
-// app.use('/api/clients', limiter, clientRoutes);
+app.use('/api/clients', limiter, clientRoutes);
 app.use('/api/emails', emailRoutes); // No rate limit for emails endpoint during development
 app.use('/api/invoices', invoiceRoutes); // Invoice-centric API
-// app.use('/api/settings', settingsRoutes); // Settings management
+app.use('/api/settings', settingsRoutes); // Settings management
 app.use('/api/logs', logsRoutes); // Processing logs
+app.use('/api/export', exportRoutes); // Export functionality
 
 // Health check endpoints
-app.get('/health', (_req: Request, res: Response) => {
+app.get('/health', (req, res) => {
   res.json({ status: 'ok', timestamp: new Date().toISOString() });
 });
-
-app.get('/api/health', (_req: Request, res: Response) => {
+app.get('/api/health', (req, res) => {
   res.json({ status: 'healthy', timestamp: new Date().toISOString() });
 });
 
@@ -95,17 +100,13 @@ if (!isDevelopment) {
   app.use(express.static(join(__dirname, 'dist')));
 
   // Handle React routing, return all requests to React app
-  app.get('*', (_req: Request, res: Response) => {
+  app.get('*', (req, res) => {
     res.sendFile(join(__dirname, 'dist', 'index.html'));
   });
 }
 
 // Error handling middleware
-interface ErrorWithStatus extends Error {
-  status?: number;
-}
-
-app.use((err: ErrorWithStatus, _req: Request, res: Response, _next: NextFunction) => {
+app.use((err, req, res, next) => {
   console.error(err.stack);
   res.status(err.status || 500).json({
     error: {
@@ -137,7 +138,7 @@ app.listen(PORT, async () => {
 });
 
 // Helper function to check if webhook is working
-async function checkWebhookHealth(): Promise<boolean> {
+async function checkWebhookHealth() {
   if (process.env.NODE_ENV === 'production') {
     return true; // Always assume webhooks work in production
   }
@@ -152,11 +153,10 @@ async function checkWebhookHealth(): Promise<boolean> {
     // Try to ping the webhook endpoint
     const response = await fetch(webhookUrl, { 
       method: 'GET',
-      // @ts-ignore - node-fetch doesn't have timeout in types but supports it
       timeout: 5000 
     }).catch(() => null);
     
-    return response !== null && response.ok;
+    return response && response.ok;
   } catch {
     return false;
   }
