@@ -1,13 +1,40 @@
-import express from 'express';
+import express, { Request, Response, Router } from 'express';
 import { authenticateUser } from '../middleware/auth.js';
 import { supabase } from '../utils/supabaseServer.js';
 import { reprocessEmail } from '../services/emailProcessor.js';
+import { logger } from '../services/logger.js';
 
-const router = express.Router();
+interface ClientRequest extends Request {
+  params: {
+    id: string;
+  };
+}
+
+interface GetEmailsQuery {
+  page?: string;
+  limit?: string;
+  status?: string;
+}
+
+interface AIConfigBody {
+  extraction_rules?: any;
+  custom_categories?: string[];
+  confidence_threshold?: number;
+}
+
+interface SheetConfigBody {
+  sheet_settings: any;
+}
+
+interface ReprocessBody {
+  emailId: string;
+}
+
+const router: Router = express.Router();
 
 router.use(authenticateUser);
 
-router.get('/:id', async (req, res) => {
+router.get('/:id', async (req: ClientRequest, res: Response) => {
   try {
     const { data, error } = await supabase
       .from('clients')
@@ -24,17 +51,19 @@ router.get('/:id', async (req, res) => {
   }
 });
 
-router.get('/:id/emails', async (req, res) => {
+router.get('/:id/emails', async (req: Request<{ id: string }, {}, {}, GetEmailsQuery>, res: Response) => {
   try {
-    const { page = 1, limit = 20, status } = req.query;
-    const offset = (page - 1) * limit;
+    const { page = '1', limit = '20', status } = req.query;
+    const pageNum = parseInt(page);
+    const limitNum = parseInt(limit);
+    const offset = (pageNum - 1) * limitNum;
 
     let query = supabase
       .from('processed_emails')
       .select('*', { count: 'exact' })
       .eq('client_id', req.params.id)
       .order('created_at', { ascending: false })
-      .range(offset, offset + limit - 1);
+      .range(offset, offset + limitNum - 1);
 
     if (status) {
       query = query.eq('processing_status', status);
@@ -47,10 +76,10 @@ router.get('/:id/emails', async (req, res) => {
     res.json({
       emails: data,
       pagination: {
-        page: parseInt(page),
-        limit: parseInt(limit),
-        total: count,
-        totalPages: Math.ceil(count / limit)
+        page: pageNum,
+        limit: limitNum,
+        total: count || 0,
+        totalPages: Math.ceil((count || 0) / limitNum)
       }
     });
   } catch (error) {
@@ -59,7 +88,7 @@ router.get('/:id/emails', async (req, res) => {
   }
 });
 
-router.put('/:id/ai-config', async (req, res) => {
+router.put('/:id/ai-config', async (req: Request<{ id: string }, {}, AIConfigBody>, res: Response) => {
   try {
     const { extraction_rules, custom_categories, confidence_threshold } = req.body;
 
@@ -104,7 +133,7 @@ router.put('/:id/ai-config', async (req, res) => {
   }
 });
 
-router.put('/:id/sheet-config', async (req, res) => {
+router.put('/:id/sheet-config', async (req: Request<{ id: string }, {}, SheetConfigBody>, res: Response) => {
   try {
     const { sheet_settings } = req.body;
 
@@ -124,7 +153,7 @@ router.put('/:id/sheet-config', async (req, res) => {
   }
 });
 
-router.post('/:id/reprocess', async (req, res) => {
+router.post('/:id/reprocess', async (req: Request<{ id: string }, {}, ReprocessBody>, res: Response) => {
   try {
     const { emailId } = req.body;
 
