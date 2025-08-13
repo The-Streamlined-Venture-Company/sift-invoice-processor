@@ -5,6 +5,29 @@ All notable changes to Sift will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.0] - 2025-01-13
+
+### Added
+- **Export Functionality** - Multi-format export system implementation
+  - Excel (.xlsx) export with full formatting and column widths
+  - CSV export with proper escaping and UTF-8 BOM support
+  - JSON export with metadata wrapper
+  - Export API endpoints at `/api/export/*`
+  - File download with proper MIME types and headers
+  - Export format availability endpoint
+  - Support for filtered exports and document selection
+
+### Changed
+- Enhanced ExportService with improved implementations
+- Excel exporter now includes all document fields
+- CSV exporter properly handles special characters
+- Export endpoints support both specific documents and filtered exports
+
+### Technical Improvements
+- Buffer-based file generation for downloads
+- Proper error handling in export pipeline
+- Client-specific format availability checks
+
 ## [2.1.0] - 2025-01-13
 
 ### Added

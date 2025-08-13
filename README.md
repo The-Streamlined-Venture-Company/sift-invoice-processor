@@ -10,7 +10,15 @@
 
 Transform your invoice processing workflow with real-time AI automation. Send invoices to your dedicated inbox and watch as they're instantly processed, extracted, and organized - completely hands-free.
 
-## ✨ What's New (v2.1.0) - Modular Architecture Release
+## ✨ What's New (v2.2.0) - Export Functionality Release
+
+### Export Features
+- 📊 **Multi-Format Export** - Excel, CSV, JSON, Google Sheets
+- 📥 **Direct Downloads** - Browser-based file downloads
+- 🔍 **Filtered Exports** - Export by date range, document type
+- ✅ **Format Detection** - Auto-detect available export formats
+
+## Previous Release (v2.1.0) - Modular Architecture Release
 
 ### Architectural Improvements
 - 🏗️ **Modular Services** - Email processor decomposed into focused, single-responsibility services
@@ -335,10 +343,12 @@ docker-compose up
 
 ## 📈 Roadmap
 
-### Current (v2.1.0) ✅
+### Current (v2.2.0) ✅
+- Multi-format export (Excel, CSV, JSON)
+- Export API endpoints
+- File download functionality
 - Modular service architecture
 - Document-agnostic foundation
-- Multi-format export service
 - Job queue with retry logic
 - Email thread detection
 - TypeScript migration (70%)
