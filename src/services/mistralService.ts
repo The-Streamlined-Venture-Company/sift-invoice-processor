@@ -8,6 +8,7 @@ import dotenv from 'dotenv';
 import { pdf } from 'pdf-to-img';
 import fs from 'fs/promises';
 import { logProcessingEvent, EventTypes } from './loggingService.js';
+import { logger } from './logger.js';
 
 dotenv.config();
 
@@ -16,28 +17,98 @@ const mistralClient = new Mistral({
 });
 
 // Available Mistral vision models
-const MISTRAL_MODELS = {
+export const MISTRAL_MODELS = {
   PIXTRAL_12B: 'pixtral-12b-latest',
   PIXTRAL_LARGE: 'pixtral-large-latest',
   MISTRAL_MEDIUM: 'mistral-medium-latest',
   MISTRAL_SMALL: 'mistral-small-latest'
-};
+} as const;
 
 // Default model for document processing
 // Using 12B for better performance with large documents
 const DEFAULT_MODEL = MISTRAL_MODELS.PIXTRAL_12B;
 
+interface CustomField {
+  name: string;
+  type?: string;
+  description?: string;
+}
+
+interface LineItem {
+  description: string;
+  quantity: number;
+  unit_price: number;
+  total: number;
+}
+
+interface Invoice {
+  invoice_number: string | null;
+  invoice_date: string | null;
+  due_date: string | null;
+  vendor_name: string | null;
+  vendor_address: string | null;
+  customer_name: string | null;
+  customer_address: string | null;
+  currency: string | null;
+  line_items: LineItem[];
+  subtotal: number | null;
+  tax_amount: number | null;
+  tax_rate: number | null;
+  total_amount: number | null;
+  payment_terms: string | null;
+  po_number: string | null;
+  account_number: string | null;
+  bank_name: string | null;
+  bank?: string | null;
+  country: string | null;
+  description: string | null;
+  custom_fields?: Record<string, any>;
+  page_numbers?: number[];
+}
+
+interface ExtractedData {
+  invoices: Invoice[];
+  confidence: number;
+  confidence_explanation: string;
+}
+
+interface ExtractionResult {
+  success: boolean;
+  data?: ExtractedData;
+  error?: string;
+  model: string;
+  processingTime?: number;
+  tokenUsage?: any;
+}
+
+interface ProcessedInvoice extends Partial<Invoice> {
+  extraction_method: string;
+  model: string;
+}
+
+interface ProcessingResult {
+  success: boolean;
+  invoices?: ProcessedInvoice[];
+  confidence?: number;
+  confidence_explanation?: string;
+  processingTime?: number;
+  tokenUsage?: any;
+  pageCount?: number;
+  error?: string;
+}
+
+interface ProcessingOptions {
+  customFields?: CustomField[];
+}
+
 /**
  * Convert PDF to images for Mistral processing
- * @param {Buffer} pdfBuffer - PDF file buffer
- * @param {string} filename - Original filename
- * @returns {Promise<Array>} Array of base64 encoded images
  */
-async function pdfToImages(pdfBuffer, filename) {
+async function pdfToImages(pdfBuffer: Buffer, filename: string): Promise<string[]> {
   try {
     logger.info(`📄 Converting PDF to images: ${filename}`);
     
-    const images = [];
+    const images: string[] = [];
     // Lower resolution for large PDFs to avoid timeouts
     const document = await pdf(pdfBuffer, { scale: 1.0 });
     
@@ -65,12 +136,12 @@ async function pdfToImages(pdfBuffer, filename) {
 
 /**
  * Extract invoice data using Mistral vision model
- * @param {Array<string>} base64Images - Array of base64 encoded images
- * @param {string} filename - Original filename
- * @param {Object} customFields - Custom fields to extract
- * @returns {Promise<Object>} Extracted invoice data
  */
-async function extractWithMistral(base64Images, filename, customFields = []) {
+async function extractWithMistral(
+  base64Images: string[], 
+  filename: string, 
+  customFields: CustomField[] = []
+): Promise<ExtractionResult> {
   try {
     logger.info(`🤖 Processing with Mistral ${DEFAULT_MODEL}...`);
     
@@ -150,7 +221,7 @@ Return the data in this exact JSON format:
 If you cannot find a field, use null. Be precise with numbers and dates.`;
 
     // Build the message content with images (Mistral format)
-    const messageContent = [
+    const messageContent: any[] = [
       { type: 'text', text: prompt }
     ];
     
@@ -173,7 +244,7 @@ If you cannot find a field, use null. Be precise with numbers and dates.`;
         }
       ],
       temperature: 0.1, // Low temperature for consistent extraction
-      response_format: { type: 'json_object' }
+      responseFormat: { type: 'json_object' }
     });
     
     const processingTime = Date.now() - startTime;
@@ -183,20 +254,22 @@ If you cannot find a field, use null. Be precise with numbers and dates.`;
     let result = response.choices[0].message.content;
     
     // Remove markdown code blocks if present
-    if (result.includes('```json')) {
-      result = result.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
-    } else if (result.includes('```')) {
-      result = result.replace(/```\n?/g, '').trim();
+    if (typeof result === 'string') {
+      if (result.includes('```json')) {
+        result = result.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
+      } else if (result.includes('```')) {
+        result = result.replace(/```\n?/g, '').trim();
+      }
     }
     
-    const extractedData = JSON.parse(result);
+    const extractedData: ExtractedData = JSON.parse(result as string);
     
     // Log token usage
     if (response.usage) {
       logger.info(`📊 Token Usage:`);
-      logger.info(`   Input tokens: ${response.usage.prompt_tokens}`);
-      logger.info(`   Output tokens: ${response.usage.completion_tokens}`);
-      logger.info(`   Total tokens: ${response.usage.total_tokens}`);
+      logger.info(`   Input tokens: ${response.usage.promptTokens}`);
+      logger.info(`   Output tokens: ${response.usage.completionTokens}`);
+      logger.info(`   Total tokens: ${response.usage.totalTokens}`);
     }
     
     return {
@@ -207,7 +280,7 @@ If you cannot find a field, use null. Be precise with numbers and dates.`;
       tokenUsage: response.usage
     };
     
-  } catch (error) {
+  } catch (error: any) {
     logger.error('Error in Mistral extraction:', error);
     return {
       success: false,
@@ -219,12 +292,12 @@ If you cannot find a field, use null. Be precise with numbers and dates.`;
 
 /**
  * Process a PDF with Mistral vision model
- * @param {Buffer} pdfBuffer - PDF file buffer
- * @param {string} filename - Original filename
- * @param {Object} options - Processing options
- * @returns {Promise<Object>} Processing results
  */
-export async function processWithMistral(pdfBuffer, filename, options = {}) {
+export async function processWithMistral(
+  pdfBuffer: Buffer, 
+  filename: string, 
+  options: ProcessingOptions = {}
+): Promise<ProcessingResult> {
   try {
     logger.info(`🎯 Processing ${filename} with Mistral...`);
     
@@ -242,7 +315,7 @@ export async function processWithMistral(pdfBuffer, filename, options = {}) {
       options.customFields
     );
     
-    if (!extractionResult.success) {
+    if (!extractionResult.success || !extractionResult.data) {
       throw new Error(extractionResult.error || 'Mistral extraction failed');
     }
     
@@ -254,7 +327,7 @@ export async function processWithMistral(pdfBuffer, filename, options = {}) {
     logger.info(`   Explanation: ${confidence_explanation}`);
     
     // Transform to our standard format
-    const processedInvoices = invoices?.map(invoice => ({
+    const processedInvoices: ProcessedInvoice[] = invoices?.map(invoice => ({
       // Core fields
       invoice_number: invoice.invoice_number,
       invoice_date: invoice.invoice_date,
@@ -299,7 +372,7 @@ export async function processWithMistral(pdfBuffer, filename, options = {}) {
       pageCount: images.length
     };
     
-  } catch (error) {
+  } catch (error: any) {
     logger.error('❌ Mistral processing error:', error);
     return {
       success: false,
@@ -311,12 +384,12 @@ export async function processWithMistral(pdfBuffer, filename, options = {}) {
 
 /**
  * Process a single image with Mistral
- * @param {Buffer} imageBuffer - Image file buffer
- * @param {string} filename - Original filename
- * @param {Object} options - Processing options
- * @returns {Promise<Object>} Processing results
  */
-export async function processImageWithMistral(imageBuffer, filename, options = {}) {
+export async function processImageWithMistral(
+  imageBuffer: Buffer, 
+  filename: string, 
+  options: ProcessingOptions = {}
+): Promise<ProcessingResult> {
   try {
     logger.info(`🖼️ Processing image ${filename} with Mistral...`);
     
@@ -327,7 +400,7 @@ export async function processImageWithMistral(imageBuffer, filename, options = {
       options.customFields
     );
     
-    if (!extractionResult.success) {
+    if (!extractionResult.success || !extractionResult.data) {
       throw new Error(extractionResult.error || 'Mistral extraction failed');
     }
     
@@ -338,7 +411,7 @@ export async function processImageWithMistral(imageBuffer, filename, options = {
       tokenUsage: extractionResult.tokenUsage
     };
     
-  } catch (error) {
+  } catch (error: any) {
     logger.error('❌ Mistral image processing error:', error);
     return {
       success: false,
@@ -349,9 +422,8 @@ export async function processImageWithMistral(imageBuffer, filename, options = {
 
 /**
  * Test Mistral connection and model availability
- * @returns {Promise<Object>} Test results
  */
-export async function testMistralConnection() {
+export async function testMistralConnection(): Promise<{ success: boolean; model?: string; message?: string; error?: string }> {
   try {
     logger.info('🔍 Testing Mistral connection...');
     
@@ -363,7 +435,7 @@ export async function testMistralConnection() {
           content: 'Hello, please confirm you can process images.'
         }
       ],
-      max_tokens: 50
+      maxTokens: 50
     });
     
     if (response.choices && response.choices.length > 0) {
@@ -373,13 +445,13 @@ export async function testMistralConnection() {
       return {
         success: true,
         model: DEFAULT_MODEL,
-        message: response.choices[0].message.content
+        message: response.choices[0].message.content as string
       };
     }
     
     throw new Error('No response from Mistral');
     
-  } catch (error) {
+  } catch (error: any) {
     logger.error('❌ Mistral connection test failed:', error);
     return {
       success: false,
@@ -390,12 +462,12 @@ export async function testMistralConnection() {
 
 /**
  * Compare Mistral with other AI providers
- * @param {Buffer} pdfBuffer - PDF to process
- * @param {string} filename - Filename
- * @param {Object} anthropicResult - Result from Anthropic
- * @returns {Promise<Object>} Comparison results
  */
-export async function compareMistralWithAnthropic(pdfBuffer, filename, anthropicResult) {
+export async function compareMistralWithAnthropic(
+  pdfBuffer: Buffer, 
+  filename: string, 
+  anthropicResult: any
+): Promise<any> {
   try {
     logger.info('📊 Comparing Mistral with Anthropic...');
     
@@ -433,7 +505,7 @@ export async function compareMistralWithAnthropic(pdfBuffer, filename, anthropic
     
     return comparison;
     
-  } catch (error) {
+  } catch (error: any) {
     logger.error('Error in comparison:', error);
     return { error: error.message };
   }

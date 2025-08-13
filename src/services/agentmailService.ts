@@ -7,10 +7,54 @@ dotenv.config();
 const AGENTMAIL_API_KEY = process.env.AGENTMAIL_API_KEY || '6284e52bf96636cf6c709860ceb50ade38389ecb1c21b958c6f0b216de7b8e23';
 const AGENTMAIL_API_BASE = 'https://api.agentmail.to/v0';
 
+interface AttachmentData {
+  buffer: Buffer;
+  contentType: string;
+  size: number;
+}
+
+interface ProcessedAttachment {
+  filename: string;
+  mimetype: string;
+  size: number;
+  buffer: Buffer;
+  attachment_id: string;
+}
+
+interface AgentMailMessage {
+  id?: string;
+  message_id?: string;
+  thread_id?: string;
+  from?: any;
+  to?: any;
+  subject?: string;
+  text?: string;
+  body?: string;
+  html?: string;
+  attachments?: any[];
+  headers?: Record<string, any>;
+}
+
+interface ProcessedMessage {
+  from: string;
+  to: string;
+  subject: string;
+  body: string;
+  html: string;
+  attachments: ProcessedAttachment[];
+  headers: Record<string, any>;
+  messageId?: string;
+  threadId?: string;
+}
+
 /**
  * Fetch attachment data from AgentMail
  */
-export const fetchAttachment = async (inboxId, threadId, attachmentId) => {
+export const fetchAttachment = async (
+  inboxId: string, 
+  threadId: string, 
+  attachmentId: string
+): Promise<AttachmentData> => {
   try {
     // The API wants the FULL email address as the inbox_id
     const fullInboxId = inboxId.includes('@') ? inboxId : `${inboxId}@agentmail.to`;
@@ -71,8 +115,11 @@ export const fetchAttachment = async (inboxId, threadId, attachmentId) => {
 /**
  * Process AgentMail message with attachments
  */
-export const processAgentMailMessage = async (message, inboxId) => {
-  const processedAttachments = [];
+export const processAgentMailMessage = async (
+  message: AgentMailMessage, 
+  inboxId: string
+): Promise<ProcessedMessage> => {
+  const processedAttachments: ProcessedAttachment[] = [];
   
   // The API wants the FULL email address as the inbox_id
   const fullInboxId = inboxId.includes('@') ? inboxId : `${inboxId}@agentmail.to`;
@@ -105,7 +152,7 @@ export const processAgentMailMessage = async (message, inboxId) => {
         // Fetch the actual attachment data
         const attachmentData = await fetchAttachment(
           fullInboxId,
-          message.thread_id || message.id,
+          message.thread_id || message.id || '',
           attachmentId
         );
         

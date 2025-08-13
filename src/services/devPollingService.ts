@@ -3,6 +3,7 @@ import dotenv from 'dotenv';
 import fs from 'fs/promises';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { logger } from './logger.js';
 
 dotenv.config();
 
@@ -15,14 +16,52 @@ const AGENTMAIL_API_KEY = process.env.AGENTMAIL_API_KEY;
 const INBOX_ID = 'siftmail@agentmail.to';
 const WEBHOOK_URL = 'http://localhost:3001/webhook/agentmail';
 
+interface Thread {
+  thread_id: string;
+  subject: string;
+  timestamp: string;
+  senders?: string[];
+  preview?: string;
+}
+
+interface ThreadData {
+  threads?: Thread[];
+  preview?: string;
+  attachments?: any[];
+  messages?: Array<{ attachments?: any[] }>;
+}
+
+interface WebhookData {
+  event: string;
+  data: {
+    thread_id: string;
+    message_id: string;
+    id: string;
+    from: Array<{ email: string }>;
+    to: Array<{ email: string }>;
+    subject: string;
+    text: string;
+    attachments: any[];
+  };
+}
+
+interface WebhookResponse {
+  success: boolean;
+  duplicate?: boolean;
+}
+
 class DevPollingService {
+  private isRunning: boolean;
+  private processedIds: Set<string>;
+  private pollInterval: NodeJS.Timeout | null;
+
   constructor() {
     this.isRunning = false;
     this.processedIds = new Set();
     this.pollInterval = null;
   }
 
-  async loadProcessedIds() {
+  async loadProcessedIds(): Promise<void> {
     try {
       const data = await fs.readFile(PROCESSED_IDS_FILE, 'utf-8');
       this.processedIds = new Set(JSON.parse(data));
@@ -32,7 +71,7 @@ class DevPollingService {
     }
   }
 
-  async saveProcessedIds() {
+  async saveProcessedIds(): Promise<void> {
     try {
       await fs.writeFile(
         PROCESSED_IDS_FILE, 
@@ -43,7 +82,7 @@ class DevPollingService {
     }
   }
 
-  async checkForNewEmails() {
+  async checkForNewEmails(): Promise<void> {
     try {
       logger.info('🔍 Checking for new emails...');
       const response = await fetch(`https://api.agentmail.to/v0/inboxes/${INBOX_ID}/threads`, {
@@ -56,7 +95,7 @@ class DevPollingService {
         throw new Error(`AgentMail API error: ${response.status}`);
       }
 
-      const data = await response.json();
+      const data: ThreadData = await response.json();
       logger.info(`📧 Found ${data.threads?.length || 0} total threads`);
       
       if (data.threads && data.threads.length > 0) {
@@ -97,16 +136,18 @@ class DevPollingService {
             continue;
           }
           
-          const threadData = await threadResponse.json();
+          const threadData: ThreadData = await threadResponse.json();
           
           // Send to webhook (same format as poll-agentmail.js)
-          const webhookData = {
+          const webhookData: WebhookData = {
             event: 'message.received',
             data: {
               thread_id: thread.thread_id,
               message_id: thread.thread_id,
               id: thread.thread_id,
-              from: thread.senders?.map(s => ({ email: s.match(/<(.+)>/)?.[1] || s })) || [],
+              from: thread.senders?.map(s => ({ 
+                email: s.match(/<(.+)>/)?.[1] || s 
+              })) || [],
               to: [{ email: INBOX_ID }],
               subject: thread.subject,
               text: threadData.preview || '',
@@ -123,7 +164,7 @@ class DevPollingService {
               body: JSON.stringify(webhookData)
             });
             
-            const result = await webhookResponse.json();
+            const result: WebhookResponse = await webhookResponse.json();
             
             if (result.duplicate) {
               logger.info(`⚠️  Already in database: ${thread.subject}`);
@@ -131,7 +172,7 @@ class DevPollingService {
               logger.info(`✅ Processed: ${result.success ? 'Success' : 'Failed'}`);
               newEmailCount++;
             }
-          } catch (error) {
+          } catch (error: any) {
             console.error(`❌ Error processing ${thread.subject}:`, error.message);
           }
           
@@ -154,12 +195,12 @@ class DevPollingService {
           await this.saveProcessedIds();
         }
       }
-    } catch (error) {
+    } catch (error: any) {
       console.error('❌ Polling error:', error.message);
     }
   }
 
-  async start() {
+  async start(): Promise<void> {
     // CRITICAL: Only run in development
     if (process.env.NODE_ENV === 'production') {
       logger.info('🚫 Dev polling disabled in production (using webhooks)');
@@ -190,7 +231,7 @@ class DevPollingService {
     }, POLL_INTERVAL);
   }
 
-  stop() {
+  stop(): void {
     logger.info('🛑 Stopping development polling service');
     this.isRunning = false;
     
@@ -202,16 +243,16 @@ class DevPollingService {
 }
 
 // Singleton instance
-let devPollingService = null;
+let devPollingService: DevPollingService | null = null;
 
-export function startDevPolling() {
+export function startDevPolling(): Promise<void> {
   if (!devPollingService) {
     devPollingService = new DevPollingService();
   }
   return devPollingService.start();
 }
 
-export function stopDevPolling() {
+export function stopDevPolling(): void {
   if (devPollingService) {
     devPollingService.stop();
   }
