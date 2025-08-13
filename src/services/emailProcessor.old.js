@@ -9,7 +9,7 @@ import {
   processMultipleInvoices,
   isValidInvoice,
   createInvoiceSummary 
-} from '../utils/invoiceProcessor.js';
+} from '../utils/documentProcessor.js';
 
 import type {
   EmailData,

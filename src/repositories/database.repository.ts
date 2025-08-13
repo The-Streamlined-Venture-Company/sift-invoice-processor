@@ -395,8 +395,53 @@ export class EmailRepository extends BaseRepository<Email> {
   }
 }
 
-// Invoice Repository
-export class InvoiceRepository extends BaseRepository<Invoice> {
+// Document Repository (new, generic)
+export class DocumentRepository extends BaseRepository<Document> {
+  constructor(tableName: string = 'invoices') { // Still use invoices table for now
+    super(tableName);
+  }
+
+  async findByType(documentType: string, limit?: number): Promise<Document[]> {
+    try {
+      const query = this.supabase
+        .from(this.tableName)
+        .select('*')
+        .eq('document_type', documentType);
+      
+      if (limit) query.limit(limit);
+      
+      const { data, error } = await query;
+      if (error) throw error;
+      return (data as Document[]) || [];
+    } catch (error) {
+      this.handleError('findByType', error);
+      return [];
+    }
+  }
+
+  async findByEmailIdAndType(emailId: string, documentType?: string): Promise<Document[]> {
+    try {
+      let query = this.supabase
+        .from(this.tableName)
+        .select('*')
+        .eq('email_id', emailId);
+      
+      if (documentType) {
+        query = query.eq('document_type', documentType);
+      }
+      
+      const { data, error } = await query;
+      if (error) throw error;
+      return (data as Document[]) || [];
+    } catch (error) {
+      this.handleError('findByEmailIdAndType', error);
+      return [];
+    }
+  }
+}
+
+// Invoice Repository (extends DocumentRepository for backward compatibility)
+export class InvoiceRepository extends DocumentRepository {
   constructor() {
     super('invoices');
   }
@@ -649,6 +694,7 @@ export default {
   db,
   ClientRepository,
   EmailRepository,
+  DocumentRepository,
   InvoiceRepository,
   ProcessingLogRepository,
   DatabaseUnitOfWork,

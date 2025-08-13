@@ -1,14 +1,34 @@
 /**
- * Unified Invoice Processing Utilities
- * Ensures consistent handling across all invoice receipt scenarios
+ * Unified Document Processing Utilities
+ * Ensures consistent handling across all document types (invoices, contracts, receipts, etc.)
  */
 
 /**
- * Normalize invoice data from various AI extraction results
- * @param {Object} invoice - Raw invoice data from AI
- * @returns {Object} Normalized invoice data
+ * Normalize document data from various AI extraction results
+ * @param {Object} document - Raw document data from AI
+ * @param {String} documentType - Type of document (invoice, contract, receipt, etc.)
+ * @returns {Object} Normalized document data
  */
-export function normalizeInvoiceData(invoice) {
+export function normalizeDocumentData(document, documentType = 'invoice') {
+  // Handle different document types
+  if (documentType === 'invoice') {
+    return normalizeInvoiceData(document);
+  }
+  
+  // Default normalization for other document types
+  return {
+    document_type: documentType,
+    ...document,
+    custom_fields: document.custom_fields || {}
+  };
+}
+
+/**
+ * Normalize invoice-specific data
+ * @param {Object} invoice - Raw invoice data from AI
+ * @returns {Object} Normalized invoice data  
+ */
+function normalizeInvoiceData(invoice) {
   return {
     // Core fields
     vendor: invoice.vendor || invoice.vendor_name || null,
@@ -58,54 +78,78 @@ function cleanBankingField(value) {
 }
 
 /**
- * Create invoice record structure for database
- * @param {Object} invoice - Normalized invoice data
+ * Create document record structure for database
+ * @param {Object} document - Normalized document data
  * @param {number} confidence - Confidence score
  * @param {string} confidence_explanation - Explanation for confidence
  * @param {string} filename - Source filename
- * @returns {Object} Invoice record ready for database
+ * @param {string} documentType - Type of document
+ * @returns {Object} Document record ready for database
  */
-export function createInvoiceRecord(invoice, confidence, confidence_explanation, filename) {
+export function createDocumentRecord(document, confidence, confidence_explanation, filename, documentType = 'invoice') {
   return {
     filename: filename,
-    data: invoice,
+    document_type: documentType,
+    data: document,
     confidence: confidence || 95,
     confidence_explanation: confidence_explanation || 'Extracted with Sift AI Premium'
   };
 }
 
 /**
- * Process multiple invoices from various sources
- * @param {Array} invoices - Array of raw invoice data
- * @param {string} sourceFilename - Source file name
- * @returns {Array} Array of processed invoice records
+ * Legacy function for backward compatibility
  */
-export function processMultipleInvoices(invoices, sourceFilename) {
-  if (!invoices || !Array.isArray(invoices) || invoices.length === 0) {
+export function createInvoiceRecord(invoice, confidence, confidence_explanation, filename) {
+  return createDocumentRecord(invoice, confidence, confidence_explanation, filename, 'invoice');
+}
+
+/**
+ * Process multiple documents from various sources
+ * @param {Array} documents - Array of raw document data
+ * @param {string} sourceFilename - Source file name
+ * @param {string} documentType - Type of documents
+ * @returns {Array} Array of processed document records
+ */
+export function processMultipleDocuments(documents, sourceFilename, documentType = 'invoice') {
+  if (!documents || !Array.isArray(documents) || documents.length === 0) {
     return [];
   }
   
-  return invoices.map((invoice, index) => {
-    const normalized = normalizeInvoiceData(invoice);
-    const filename = invoices.length > 1 
-      ? `${sourceFilename}_Invoice_${index + 1}` 
+  return documents.map((document, index) => {
+    const normalized = normalizeDocumentData(document, documentType);
+    const filename = documents.length > 1 
+      ? `${sourceFilename}_${documentType}_${index + 1}` 
       : sourceFilename;
     
-    return createInvoiceRecord(
+    return createDocumentRecord(
       normalized,
-      invoice.confidence,
-      invoice.confidence_explanation,
-      filename
+      document.confidence,
+      document.confidence_explanation,
+      filename,
+      documentType
     );
   });
 }
 
 /**
- * Determine if data represents a valid invoice
- * @param {Object} data - Invoice data to validate
- * @returns {boolean} True if valid invoice
+ * Determine if data represents a valid document
+ * @param {Object} data - Document data to validate
+ * @param {string} documentType - Type of document
+ * @returns {boolean} True if valid document
  */
-export function isValidInvoice(data) {
+export function isValidDocument(data, documentType = 'invoice') {
+  if (documentType === 'invoice') {
+    return isValidInvoice(data);
+  }
+  
+  // Generic validation for other document types
+  return data && Object.keys(data).length > 0;
+}
+
+/**
+ * Legacy function for backward compatibility
+ */
+function isValidInvoice(data) {
   // Must have vendor and total at minimum
   const hasVendor = data.vendor || data.vendor_name;
   const hasTotal = data.total || data.total_amount;
@@ -177,7 +221,19 @@ export function createInvoiceSummary(invoices) {
  * This module ensures consistent processing across all scenarios
  */
 
+// Add legacy function for backward compatibility
+export function processMultipleInvoices(invoices, sourceFilename) {
+  return processMultipleDocuments(invoices, sourceFilename, 'invoice');
+}
+
 export default {
+  // New document-agnostic functions
+  normalizeDocumentData,
+  createDocumentRecord,
+  processMultipleDocuments,
+  isValidDocument,
+  
+  // Legacy invoice-specific functions (for backward compatibility)
   normalizeInvoiceData,
   createInvoiceRecord,
   processMultipleInvoices,

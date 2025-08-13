@@ -23,9 +23,13 @@ const mistralClient = new Mistral({
  * @param {Buffer} pdfBuffer - PDF file buffer
  * @param {string} filename - Original filename
  * @param {Object} options - Processing options
+ * @param {string} options.documentType - Type of document (invoice, contract, receipt, etc.)
+ * @param {Object} options.documentSchema - Custom schema for extraction
  * @returns {Promise<Object>} OCR results with extracted text and structure
  */
 export async function processWithMistralOCR(pdfBuffer, filename, options = {}) {
+  const documentType = options.documentType || 'invoice';
+  const documentSchema = options.documentSchema || null;
   try {
     logger.info(`📄 Processing ${filename} with Sift AI...`);
     logger.info(`   File size: ${(pdfBuffer.length / 1024 / 1024).toFixed(2)} MB`);
@@ -152,8 +156,12 @@ export async function processWithMistralOCR(pdfBuffer, filename, options = {}) {
         logger.info('⚠️ Vision fallback failed, continuing with OCR result');
       }
       
-      // Now process the extracted text to identify invoices
-      const invoices = await extractInvoicesFromOCRText(extractedContent, options.customFields);
+      // Now process the extracted text based on document type
+      const documents = await extractDocumentsFromOCRText(
+        extractedContent, 
+        documentType,
+        documentSchema || options.customFields
+      );
       
       // Calculate total cost
       const ocrCost = (pageCount || 0) * 0.001; // $0.001 per page for OCR ($1 per 1000 pages)
@@ -164,7 +172,8 @@ export async function processWithMistralOCR(pdfBuffer, filename, options = {}) {
       return {
         success: true,
         rawText: extractedContent,
-        invoices: invoices,
+        documents: documents,
+        invoices: documents, // Backward compatibility
         pageCount: pageCount,
         processingTime: processingTime,
         model: 'mistral-ocr-latest',
@@ -207,6 +216,75 @@ export async function processWithMistralOCR(pdfBuffer, filename, options = {}) {
  * @param {string} ocrText - Extracted text from OCR
  * @param {Array} customFields - Custom fields to extract
  * @returns {Promise<Array>} Array of extracted invoices
+ */
+/**
+ * Extract documents from OCR text based on document type and schema
+ * @param {string} ocrText - The OCR extracted text
+ * @param {string} documentType - Type of document to extract
+ * @param {Object|Array} schema - Document schema or custom fields
+ * @returns {Promise<Array>} Extracted documents
+ */
+async function extractDocumentsFromOCRText(ocrText, documentType = 'invoice', schema = []) {
+  // For backward compatibility, handle invoice extraction
+  if (documentType === 'invoice') {
+    return extractInvoicesFromOCRText(ocrText, Array.isArray(schema) ? schema : []);
+  }
+  
+  // For other document types, use generic extraction
+  return extractGenericDocuments(ocrText, documentType, schema);
+}
+
+/**
+ * Extract generic documents based on schema
+ */
+async function extractGenericDocuments(ocrText, documentType, schema) {
+  try {
+    logger.info(`🔍 Analyzing OCR text for ${documentType} documents...`);
+    
+    const prompt = buildExtractionPrompt(documentType, schema);
+    const completion = await mistralClient.chat.complete({
+      model: 'mistral-small-latest',
+      messages: [{
+        role: 'user',
+        content: `${prompt}\n\nDocument content:\n${ocrText.substring(0, 100000)}`
+      }],
+      responseFormat: { type: 'json_object' },
+      temperature: 0.1
+    });
+    
+    const result = JSON.parse(completion.choices[0].message.content);
+    return result.documents || [];
+  } catch (error) {
+    logger.error(`Failed to extract ${documentType} documents:`, error);
+    return [];
+  }
+}
+
+/**
+ * Build extraction prompt based on document type and schema
+ */
+function buildExtractionPrompt(documentType, schema) {
+  if (schema && typeof schema === 'object' && !Array.isArray(schema)) {
+    // Use provided schema
+    return `Extract all ${documentType} documents from the text. ` +
+           `Each document should have these fields: ${JSON.stringify(schema)}. ` +
+           `Return as JSON: { "documents": [...] }`;
+  }
+  
+  // Default prompts for common document types
+  const prompts = {
+    contract: 'Extract all contracts with parties, dates, terms, amounts, and signatures.',
+    receipt: 'Extract all receipts with vendor, date, items, amounts, and payment method.',
+    statement: 'Extract all statements with account info, transactions, and balances.',
+    form: 'Extract all forms with fields, values, and submission info.'
+  };
+  
+  return prompts[documentType] || `Extract all ${documentType} documents from the text.` +
+         ` Return as JSON: { "documents": [...] }`;
+}
+
+/**
+ * Legacy function for invoice extraction
  */
 async function extractInvoicesFromOCRText(ocrText, customFields = []) {
   try {
