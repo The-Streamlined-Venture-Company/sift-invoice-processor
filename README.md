@@ -10,7 +10,7 @@
 
 Transform your invoice processing workflow with real-time AI automation. Send invoices to your dedicated inbox and watch as they're instantly processed, extracted, and organized - completely hands-free.
 
-## ✨ What's New (v3.0.0) - Full TypeScript Migration
+## ✨ What's New (v3.0.0) - Full TypeScript Migration & Health Monitoring
 
 ### TypeScript Migration Complete 🎉
 - 🔷 **100% TypeScript** - Core application fully migrated to TypeScript
@@ -18,6 +18,14 @@ Transform your invoice processing workflow with real-time AI automation. Send in
 - 📝 **Better DX** - Enhanced IDE support with IntelliSense and compile-time checking
 - 🚀 **Performance** - Optimized build process with TSX for development
 - ✅ **Zero Breaking Changes** - Seamless migration maintaining full compatibility
+
+### Health Monitoring System 🏥
+- 📊 **Real-Time Health Dashboard** - Monitor all services at `/health`
+- 🔍 **Service Monitoring** - Track database, AI, email, storage, and memory status
+- ⚡ **Performance Metrics** - Latency tracking for each service
+- 🔄 **Auto-Refresh** - Updates every 30 seconds with manual refresh option
+- 🎯 **Health Endpoints** - `/api/health`, `/api/health/live`, `/api/health/ready`
+- 🚦 **Visual Indicators** - Color-coded status (green/yellow/red) for quick assessment
 
 ## Previous Release (v2.2.0) - Export Functionality Release
 
