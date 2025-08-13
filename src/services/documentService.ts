@@ -4,6 +4,8 @@
  */
 
 import { logger } from './logger.js';
+import { DocumentProcessor } from './documentProcessor.js';
+import { invoiceProcessor } from './invoiceProcessor.js';
 
 // Document types we'll support (start with invoice)
 export enum DocumentType {
@@ -60,10 +62,26 @@ export interface ContractDocument extends BaseDocument {
  * Document processor that routes to specific handlers
  */
 export class DocumentService {
+  private processors: Map<DocumentType, DocumentProcessor> = new Map();
+
+  constructor() {
+    // Register available processors
+    this.registerProcessor(DocumentType.INVOICE, invoiceProcessor);
+    // Future processors will be registered here
+    // this.registerProcessor(DocumentType.CONTRACT, contractProcessor);
+    // this.registerProcessor(DocumentType.RECEIPT, receiptProcessor);
+  }
+
+  /**
+   * Register a document processor
+   */
+  registerProcessor(type: DocumentType, processor: DocumentProcessor): void {
+    this.processors.set(type, processor);
+    logger.info('Registered document processor', { type });
+  }
+
   /**
    * Process any document type
-   * For now, everything goes through invoice processing
-   * Later, we'll route based on type
    */
   async processDocument(
     fileBuffer: Buffer,
@@ -75,21 +93,58 @@ export class DocumentService {
     
     logger.info('Processing document', { filename, type });
 
-    // Route to appropriate processor
-    switch (type) {
-      case DocumentType.INVOICE:
-        return this.processInvoice(fileBuffer, filename);
-      
-      // Future cases ready to add:
-      // case DocumentType.CONTRACT:
-      //   return this.processContract(fileBuffer, filename);
-      // case DocumentType.RECEIPT:
-      //   return this.processReceipt(fileBuffer, filename);
-      
-      default:
-        // For now, treat everything as invoice
-        return this.processInvoice(fileBuffer, filename);
+    // Get appropriate processor
+    const processor = this.processors.get(type) || this.processors.get(DocumentType.INVOICE);
+    
+    if (!processor) {
+      throw new Error(`No processor available for document type: ${type}`);
     }
+
+    // Process with the registered processor
+    const result = await processor.process(fileBuffer, filename);
+    
+    // Convert to BaseDocument format
+    return this.convertToBaseDocument(result, filename, type);
+  }
+
+  /**
+   * Convert processor result to BaseDocument
+   */
+  private convertToBaseDocument(
+    result: any,
+    filename: string,
+    type: DocumentType
+  ): BaseDocument {
+    const doc: BaseDocument = {
+      type,
+      filename,
+      date: result.data.invoice_date || result.data.date,
+      parties: {
+        from: result.data.vendor,
+        to: result.data.customer_name
+      },
+      amount: result.data.total,
+      currency: result.data.currency || 'USD',
+      confidence: result.confidence || 0,
+      extractedData: result.data
+    };
+
+    // Add type-specific fields
+    if (type === DocumentType.INVOICE) {
+      return {
+        ...doc,
+        type: DocumentType.INVOICE,
+        invoice_number: result.data.invoice_number,
+        vendor: result.data.vendor,
+        customer_name: result.data.customer_name,
+        due_date: result.data.due_date,
+        line_items: result.data.line_items,
+        tax: result.data.tax,
+        total: result.data.total
+      } as InvoiceDocument;
+    }
+
+    return doc;
   }
 
   /**
@@ -112,38 +167,17 @@ export class DocumentService {
   }
 
   /**
-   * Process invoice (current functionality)
+   * Get available processors
    */
-  private async processInvoice(
-    fileBuffer: Buffer,
-    filename: string
-  ): Promise<InvoiceDocument> {
-    // Import existing invoice processor
-    const { processInvoiceWithOCR } = await import('./mistralOCRService.js');
-    
-    const result = await processInvoiceWithOCR(fileBuffer, filename);
-    
-    // Transform to our document format
-    return {
-      type: DocumentType.INVOICE,
-      filename,
-      date: result.invoice_date,
-      parties: {
-        from: result.vendor,
-        to: result.customer_name
-      },
-      amount: result.total,
-      currency: result.currency,
-      confidence: result.confidence || 95,
-      invoice_number: result.invoice_number,
-      vendor: result.vendor,
-      customer_name: result.customer_name,
-      due_date: result.due_date,
-      line_items: result.line_items,
-      tax: result.tax,
-      total: result.total,
-      extractedData: result
-    };
+  getAvailableProcessors(): DocumentType[] {
+    return Array.from(this.processors.keys());
+  }
+
+  /**
+   * Check if a processor is registered for a type
+   */
+  hasProcessor(type: DocumentType): boolean {
+    return this.processors.has(type);
   }
 
   /**
